@@ -84,7 +84,7 @@ function dashboardMarkup(data) {
   const monthlyBudget = Object.values(data.monthlyBudgetLimits || {}).reduce((sum,value)=>sum+(Number(value)>0?Number(value):0),0);
   const budgetRemaining = monthlyBudget > 0 ? monthlyBudget - expensesMonth : null;
   const overdue = data.tasks.filter(x=>x.status!=='done' && x.nextDue && x.nextDue<dateKey(today())).length;
-  const tasksSoon = data.tasks.filter(x=>x.status!=='done' && x.nextDue && daysFromToday(x.nextDue)>=0 && daysFromToday(x.nextDue)<=7).length;
+  const tasksSoon = data.tasks.filter(x=>{const delta=x.status!=='done'&&x.nextDue?daysFromToday(x.nextDue):null;return delta!==null&&delta>=0&&delta<=7;}).length;
   const expiredWarranties = data.equipment.filter(x=>x.warrantyEnd && daysFromToday(x.warrantyEnd)<0).length;
   const expiredDocuments = data.documents.filter(x=>x.expiryDate && daysFromToday(x.expiryDate)<0).length;
   const urgentDeadlines = expiryItems(data.equipment,'warrantyEnd',7).length + expiryItems(data.documents,'expiryDate',7).length;
