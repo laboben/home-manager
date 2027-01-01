@@ -33,6 +33,17 @@ export function renderSettings(session = {}) {
       <p class="muted">Gérez vos données et conservez une copie de votre espace familial.</p></div>
     </section>
     <section class="panel settings-card">
+      <div class="settings-card-heading"><span class="settings-card-icon">◐</span><div><h3>Apparence de l’application</h3><p class="muted">Choisissez le thème utilisé sur cet appareil.</p></div></div>
+      <label class="form-field settings-preference-field" for="app-theme-select"><span>Thème</span>
+        <select id="app-theme-select" name="theme">
+          <option value="system" ${(localStorage.getItem('hm-theme') || 'system') === 'system' ? 'selected' : ''}>Automatique (selon le téléphone)</option>
+          <option value="light" ${localStorage.getItem('hm-theme') === 'light' ? 'selected' : ''}>Clair</option>
+          <option value="dark" ${localStorage.getItem('hm-theme') === 'dark' ? 'selected' : ''}>Sombre</option>
+        </select>
+      </label>
+      <p class="settings-preference-note">Ce réglage est enregistré uniquement sur cet appareil. Il ne modifie pas l’apparence des autres membres du foyer.</p>
+    </section>
+    <section class="panel settings-card">
       <div class="settings-card-heading"><span class="settings-card-icon">▣</span><div><h3>Sauvegarde des données</h3><p class="muted">Téléchargez une copie complète des informations de votre foyer au format JSON.</p></div></div>
       ${isAdmin ? `
         <div class="settings-backup-info"><strong>Contenu de la sauvegarde</strong><p>Logement, pièces, équipements, entretien, dépenses, budgets, projets, documents, journal et membres du foyer.</p><small>La sauvegarde est générée à la demande. Elle ne modifie aucune donnée dans votre compte.</small></div>
