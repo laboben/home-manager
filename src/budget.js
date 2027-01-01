@@ -22,7 +22,7 @@ function monthlyBudgetMarkup(limits, session) {
   }).join('');
   return '<section class="panel monthly-budgets-panel"><div class="panel-heading"><div><p class="eyebrow">PILOTAGE DU MOIS</p><h3>Budgets mensuels par catégorie</h3><p class="muted">Dépenses de '+new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric'}).format(now)+'. Alerte à 80 % du plafond.</p></div></div>'+
     (configured.length?'<div class="monthly-budget-grid">'+cards+'</div>':'<p class="budget-empty-note">Aucun plafond mensuel défini pour le moment.</p>')+
-    (isAdmin?'<form id="monthly-budget-form"><div class="budget-limits-grid">'+fields+'</div><div class="budget-form-footer"><p id="budget-save-message" class="save-message">Les plafonds sont partagés avec les membres du foyer.</p><button class="primary-btn" type="submit">Enregistrer les plafonds</button></div></form>':'<p class="budget-readonly-note">Seul un administrateur peut modifier les plafonds mensuels.</p>')+
+    (isAdmin?'<details class="monthly-budget-settings"><summary><span>⚙ Paramétrer les plafonds mensuels</span><small>Modifier les limites par catégorie</small></summary><form id="monthly-budget-form"><div class="budget-limits-grid">'+fields+'</div><div class="budget-form-footer"><p id="budget-save-message" class="save-message">Les plafonds sont partagés avec les membres du foyer.</p><button class="primary-btn" type="submit">Enregistrer les plafonds</button></div></form></details>':'<p class="budget-readonly-note">Seul un administrateur peut modifier les plafonds mensuels.</p>')+
     '</section>';
 }
 function form(item) {
