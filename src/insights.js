@@ -86,6 +86,57 @@ function expiryItems(items, field, limit = 60) {
     .filter(x => x.delta !== null && x.delta >= 0 && x.delta <= limit)
     .sort((a,b)=>a.delta-b.delta);
 }
+function buildHouseholdActivities(data) {
+  const activities = [];
+  data.tasks.forEach(task=>{
+    const history=Array.isArray(task.history)?task.history:[];
+    history.forEach(entry=>{
+      const at=activityDate(entry.date||entry.completedAt||entry.at);
+      if(at) activities.push({at,type:'entretien',label:'Entretien terminé',title:task.title||'Tâche d’entretien',detail:entry.note||'Une intervention a été enregistrée',page:'entretien',id:task.id,icon:'✓'});
+    });
+    if(task.status==='done' && !history.length) {
+      const at=activityDate(task.lastDone||task.completedAt||task.updatedAt);
+      if(at) activities.push({at,type:'entretien',label:'Échéance régularisée',title:task.title||'Tâche terminée',detail:'Tâche marquée comme terminée',page:'entretien',id:task.id,icon:'✓'});
+    }
+  });
+  data.expenses.forEach(expense=>{
+    const at=activityDate(expense.createdAt||expense.registeredAt||expense.date);
+    if(at) activities.push({at,type:'depense',label:'Dépense enregistrée',title:expense.title||'Dépense',detail:euro(expense.amount),page:'budget',id:expense.id,icon:'€'});
+  });
+  data.projects.forEach(project=>{
+    const at=activityDate(project.updatedAt||project.modifiedAt);
+    if(at) activities.push({at,type:'projet',label:'Projet mis à jour',title:project.title||'Projet',detail:projectLabels[project.status]||'Projet modifié',page:'travaux',id:project.id,icon:'⚒'});
+  });
+  data.journal.forEach(entry=>{
+    const at=activityDate(entry.date);
+    if(at) activities.push({at,type:'journal',label:'Journal de la maison',title:entry.title||'Événement',detail:entry.description||'Événement ajouté au journal',page:'journal',id:entry.id,icon:'•'});
+  });
+  return activities.sort((a,b)=>b.at-a.at);
+}
+let householdHistoryPeriod='90';
+let householdHistoryType='all';
+export async function renderHouseholdHistory(session) {
+  const host=document.querySelector('#page-body');
+  if(!host)return;
+  host.innerHTML='<section class="panel loading-panel">Chargement de l’historique du foyer…</section>';
+  try {
+    const data=await loadData(session);
+    if(!document.querySelector('#page-body'))return;
+    const cutoff=new Date();
+    if(householdHistoryPeriod!=='all') cutoff.setDate(cutoff.getDate()-Number(householdHistoryPeriod));
+    const activities=buildHouseholdActivities(data).filter(item=>(householdHistoryPeriod==='all'||item.at>=cutoff)&&(householdHistoryType==='all'||item.type===householdHistoryType));
+    const options=[['all','Toutes les activités'],['entretien','Entretien'],['depense','Dépenses'],['projet','Projets'],['journal','Journal']];
+    const rows=activities.length?activities.map(item=>'<button type="button" class="history-activity-row" data-overview-result data-page="'+item.page+'" '+(item.id?'data-overview-id="'+esc(item.id)+'"':'')+'><span class="history-activity-icon">'+item.icon+'</span><span class="history-activity-copy"><b>'+esc(item.title)+'</b><small>'+esc(item.label)+' · '+esc(item.detail)+'</small></span><time>'+esc(new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'short',year:'numeric'}).format(item.at))+'</time><span class="history-activity-arrow">›</span></button>').join(''):'<div class="history-empty"><strong>Aucune activité pour ces filtres.</strong><p>Essayez une période plus large ou une autre catégorie.</p></div>';
+    host.innerHTML='<section class="panel household-history-panel"><div class="panel-heading"><div><p class="eyebrow">SUIVI DU FOYER</p><h3>Historique des activités</h3><p class="muted">Retrouvez les événements enregistrés dans les différentes rubriques.</p></div><span class="soft-tag">'+activities.length+' activité(s)</span></div><div class="history-filters"><label><span>Période</span><select id="history-period"><option value="30" '+(householdHistoryPeriod==='30'?'selected':'')+'>30 derniers jours</option><option value="90" '+(householdHistoryPeriod==='90'?'selected':'')+'>90 derniers jours</option><option value="365" '+(householdHistoryPeriod==='365'?'selected':'')+'>12 derniers mois</option><option value="all" '+(householdHistoryPeriod==='all'?'selected':'')+'>Depuis le début</option></select></label><label><span>Type d’activité</span><select id="history-type">'+options.map(([value,label])=>'<option value="'+value+'" '+(householdHistoryType===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label></div><div class="history-activity-list">'+rows+'</div></section>';
+  } catch(error) {
+    host.innerHTML='<section class="panel error-panel"><h3>Historique indisponible</h3><p>'+esc(error.message)+'</p><button class="secondary-btn" data-action="retry-household-history">Réessayer</button></section>';
+  }
+}
+export function updateHouseholdHistoryFilter(target) {
+  if(target.id==='history-period') householdHistoryPeriod=target.value;
+  if(target.id==='history-type') householdHistoryType=target.value;
+  renderHouseholdHistory(window.__hmCurrentSession||{});
+}
 function dashboardMarkup(data) {
   const now = new Date(), month = monthKey(now);
   const expensesMonth = data.expenses.filter(x=>String(x.date||'').slice(0,7)===month).reduce((s,x)=>s+(Number(x.amount)||0),0);
@@ -131,36 +182,10 @@ function dashboardMarkup(data) {
   const spend12 = monthlyExpenses(data.expenses).reduce((s,x)=>s+x.amount,0);
   const recent = data.journal.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,4);
   const projects = data.projects.filter(x=>['planned','in_progress','paused'].includes(x.status)).slice(0,3);
-  const activityCutoff = new Date();
-  activityCutoff.setDate(activityCutoff.getDate()-30);
-  const activities = [];
-  data.tasks.forEach(task=>{
-    const history=Array.isArray(task.history)?task.history:[];
-    history.forEach(entry=>{
-      const at=activityDate(entry.date||entry.completedAt||entry.at);
-      if(at && at>=activityCutoff) activities.push({at,type:'Entretien terminé',title:task.title||'Tâche d’entretien',detail:entry.note||'Une intervention a été enregistrée',page:'entretien',id:task.id,icon:'✓'});
-    });
-    if(task.status==='done' && !history.length) {
-      const at=activityDate(task.lastDone||task.completedAt||task.updatedAt);
-      if(at && at>=activityCutoff) activities.push({at,type:'Échéance régularisée',title:task.title||'Tâche terminée',detail:'Tâche marquée comme terminée',page:'entretien',id:task.id,icon:'✓'});
-    }
-  });
-  data.expenses.forEach(expense=>{
-    const at=activityDate(expense.createdAt||expense.registeredAt||expense.date);
-    if(at && at>=activityCutoff) activities.push({at,type:'Dépense enregistrée',title:expense.title||'Dépense',detail:euro(expense.amount),page:'budget',id:expense.id,icon:'€'});
-  });
-  data.projects.forEach(project=>{
-    const at=activityDate(project.updatedAt||project.modifiedAt);
-    if(at && at>=activityCutoff) activities.push({at,type:'Projet mis à jour',title:project.title||'Projet',detail:projectLabels[project.status]||'Projet modifié',page:'travaux',id:project.id,icon:'⚒'});
-  });
-  data.journal.forEach(entry=>{
-    const at=activityDate(entry.date);
-    if(at && at>=activityCutoff) activities.push({at,type:'Journal de la maison',title:entry.title||'Événement',detail:entry.description||'Événement ajouté au journal',page:'journal',id:entry.id,icon:'•'});
-  });
-  activities.sort((a,b)=>b.at-a.at);
+  const activities=buildHouseholdActivities(data).filter(item=>item.at>=new Date(Date.now()-30*86400000));
   const recentActivities=activities.slice(0,5);
   const activityMarkup=recentActivities.length
-    ? '<div class="dashboard-activity-list">'+recentActivities.map(item=>'<button type="button" class="dashboard-activity-row" data-overview-result data-page="'+item.page+'" '+(item.id?'data-overview-id="'+esc(item.id)+'"':'')+'><span class="dashboard-activity-icon">'+item.icon+'</span><span class="dashboard-activity-copy"><b>'+esc(item.title)+'</b><small>'+esc(item.type)+' · '+esc(item.detail)+'</small></span><time>'+esc(new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'short'}).format(item.at))+'</time></button>').join('')+'</div>'
+    ? '<div class="dashboard-activity-list">'+recentActivities.map(item=>'<button type="button" class="dashboard-activity-row" data-overview-result data-page="'+item.page+'" '+(item.id?'data-overview-id="'+esc(item.id)+'"':'')+'><span class="dashboard-activity-icon">'+item.icon+'</span><span class="dashboard-activity-copy"><b>'+esc(item.title)+'</b><small>'+esc(item.label)+' · '+esc(item.detail)+'</small></span><time>'+esc(new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'short'}).format(item.at))+'</time></button>').join('')+'</div>'
     : '<p class="chart-empty dashboard-activity-empty">Aucune activité enregistrée au cours des 30 derniers jours.</p>';
   return `
     <section class="dashboard-welcome"><div><p class="eyebrow">VOTRE ESPACE MAISON</p><h2>Bienvenue chez vous <span>✦</span></h2><p class="muted">Les informations essentielles de votre logement, actualisées depuis votre foyer.</p></div><div class="date-chip">${new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(now)}</div></section>
@@ -174,7 +199,7 @@ function dashboardMarkup(data) {
       ${hasAlert ? '<p class="dashboard-overview-note">Quelques points nécessitent votre attention.</p>' : needsAttention ? '<p class="dashboard-overview-note">Votre foyer est globalement suivi, avec quelques échéances à anticiper.</p>' : '<p class="dashboard-overview-note">Aucune urgence détectée à partir des informations enregistrées.</p>'}
     </section>
     <section class="panel dashboard-activity-panel">
-      <div class="panel-heading"><div><p class="eyebrow">DERNIÈRES ÉVOLUTIONS</p><h3>Historique du foyer</h3></div><span class="soft-tag">30 derniers jours</span></div>
+      <div class="panel-heading"><div><p class="eyebrow">DERNIÈRES ÉVOLUTIONS</p><h3>Historique du foyer</h3></div><button class="text-link" data-page="historique">Voir tout l’historique →</button></div>
       ${activityMarkup}
     </section>
     <section class="insight-grid">
