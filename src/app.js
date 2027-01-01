@@ -6,7 +6,7 @@ import { renderDocuments, handleDocumentAction } from './documents.js';
 import { renderJournal, handleJournalAction } from './journal.js';
 import { renderHousehold, handleHouseholdAction } from './household.js';
 import { renderDashboard, renderStatistics } from './insights.js';
-import { renderSettings, handleSettingsAction, handleSettingsFileChange } from './settings.js';
+import { renderSettings, handleSettingsAction, handleSettingsFileChange, loadNotificationPreferences, saveNotificationPreferences } from './settings.js';
 
 const modules = [
   { id: 'dashboard', label: 'Vue d’ensemble', icon: '⌂', group: 'home' },
@@ -741,7 +741,7 @@ export function renderApp(session) {
   if (active === 'documents') renderDocuments(currentSession);
   if (active === 'journal') renderJournal(currentSession);
   if (active === 'foyer') renderHousehold(currentSession);
-  if (active === 'parametres') document.querySelector('#page-body').innerHTML = renderSettings(currentSession);
+  if (active === 'parametres') { document.querySelector('#page-body').innerHTML = renderSettings(currentSession); loadNotificationPreferences(currentSession); }
   observeMobileForms();
 }
 
@@ -773,6 +773,12 @@ function observeMobileForms() {
   mobileFormObserver.observe(host, { childList: true, subtree: true });
 }
 
+document.addEventListener('submit', event => {
+  if (event.target?.id === 'notification-preferences-form') {
+    event.preventDefault();
+    saveNotificationPreferences(event.target, currentSession);
+  }
+});
 document.addEventListener('change', event => {
   if (event.target?.id === 'backup-file') {
     handleSettingsFileChange(event.target.files?.[0], currentSession);
