@@ -33,7 +33,6 @@ async function submit(event) {
       if (password !== form.get('confirm')) throw new Error('Les deux mots de passe ne correspondent pas.');
       const credential = await createUserWithEmailAndPassword(auth, email, password);
       await sendEmailVerification(credential.user);
-      await setDoc(doc(db,'users',credential.user.uid), { email, createdAt: serverTimestamp(), householdId: null });
       renderVerification(credential.user);
     } else {
       await signInWithEmailAndPassword(auth, email, password);
@@ -61,7 +60,7 @@ function renderOnboarding(user) {
       const batch = writeBatch(db);
       batch.set(householdRef,{name,createdBy:user.uid,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
       batch.set(doc(db,'households',householdRef.id,'members',user.uid),{uid:user.uid,email:user.email,role:'admin',joinedAt:serverTimestamp()});
-      batch.set(doc(db,'users',user.uid),{email:user.email,householdId:householdRef.id},{merge:true});
+      batch.set(doc(db,'users',user.uid),{email:user.email,householdId:householdRef.id,createdAt:serverTimestamp()});
       await batch.commit();
       location.reload();
     } catch(error) { message(error.message); button.disabled=false; button.textContent='Créer mon foyer'; }
