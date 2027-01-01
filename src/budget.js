@@ -76,6 +76,19 @@ function annualBudgetMarkup(annualData, monthlyLimits, session) {
   const plannedTotal=Object.values(targets).reduce((sum,x)=>sum+x,0);
   const actualTotal=Object.values(actuals).reduce((sum,x)=>sum+x,0);
   const diff=plannedTotal-actualTotal;
+  const savedCategoryTargets=annualData&&annualData.categoryTargets&&typeof annualData.categoryTargets==='object'?annualData.categoryTargets:{};
+  const categoryTargets=Object.fromEntries(categories.map(([key])=>[key,Number(savedCategoryTargets[key])>0?Number(savedCategoryTargets[key]):(Number(monthlyLimits[key])>0?Number(monthlyLimits[key])*12:0)]));
+  const categoryActuals=Object.fromEntries(categories.map(([key])=>[key,items.filter(x=>String(x.date||'').slice(0,4)===String(year)&&(x.category||'other')===key).reduce((sum,x)=>sum+(Number(x.amount)||0),0)]));
+  const categoryTargetTotal=Object.values(categoryTargets).reduce((sum,x)=>sum+x,0);
+  const categoryActualTotal=Object.values(categoryActuals).reduce((sum,x)=>sum+x,0);
+  const categoryFields=categories.map(([key,label])=>'<label class="form-field annual-category-field"><span>'+esc(label)+'</span><div class="budget-input-wrap"><input name="'+key+'" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Non défini" value="'+(categoryTargets[key]>0?esc(categoryTargets[key]):'')+'"><span>€/an</span></div></label>').join('');
+  const categoryRows=categories.map(([key,label])=>{
+    const planned=categoryTargets[key],actual=categoryActuals[key],over=planned>0&&actual>planned,near=planned>0&&actual>=planned*.8,ratio=planned>0?actual/planned*100:0;
+    const status=planned<=0?'À prévoir':over?'Dépassé':near?'À surveiller':'Dans le budget';
+    return '<article class="annual-category-card '+(over?'is-over':near?'is-near':'')+'"><div class="annual-category-heading"><strong>'+esc(label)+'</strong><span>'+status+'</span></div><div class="annual-category-values"><span>Prévu <b>'+(planned>0?euro(planned):'—')+'</b></span><span>Réel <b>'+euro(actual)+'</b></span></div><div class="monthly-budget-track"><i style="width:'+Math.min(100,ratio)+'%"></i></div><small>'+(planned>0?(over?'Dépassement de '+euro(actual-planned):'Marge restante : '+euro(Math.max(0,planned-actual))):'Définissez un budget annuel pour cette catégorie.')+'</small></article>';
+  }).join('');
+  const categoryDiff=categoryTargetTotal-categoryActualTotal;
+  const categoryMarkup='<section class="annual-category-section"><div class="annual-category-title"><div><p class="eyebrow">RÉPARTITION PAR POSTE</p><h4>Prévisionnel annuel par catégorie</h4></div><div class="annual-category-totals"><span>Prévu <b>'+euro(categoryTargetTotal)+'</b></span><span>Réel <b>'+euro(categoryActualTotal)+'</b></span><span>'+(categoryDiff<0?'Dépassement':'Restant')+' <b>'+euro(Math.abs(categoryDiff))+'</b></span></div></div><div class="annual-category-grid">'+categoryRows+'</div>'+(session.role==='admin'?'<details class="annual-category-settings"><summary><span>⚙ Définir les budgets par catégorie</span><small>Montants annuels pour les 9 postes de dépenses</small></summary><form id="annual-category-form"><div class="annual-category-fields">'+categoryFields+'</div><div class="budget-form-footer"><p id="annual-category-message" class="save-message">Les plafonds mensuels existants sont proposés comme base annuelle (× 12).</p><button class="primary-btn" type="submit">Enregistrer les budgets par catégorie</button></div></form></details>':'<p class="budget-readonly-note">Seul un administrateur peut modifier ces budgets.</p>')+'</section>';
   const fields=names.map((name,i)=>{
     const key=String(i+1).padStart(2,'0');
     return '<label class="form-field annual-target-field"><span>'+esc(name)+'</span><div class="budget-input-wrap"><input name="'+key+'" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Non défini" value="'+(targets[key]>0?esc(targets[key]):'')+'" '+(session.role!=='admin'?'disabled':'')+'><span>€</span></div></label>';
@@ -87,6 +100,7 @@ function annualBudgetMarkup(annualData, monthlyLimits, session) {
   }).join('');
   return '<section class="panel annual-budget-panel"><div class="panel-heading"><div><p class="eyebrow">ANTICIPER L’ANNÉE</p><h3>Budget prévisionnel '+year+'</h3><p class="muted">Comparez votre budget prévu aux dépenses réellement enregistrées, mois par mois.</p></div></div>'+
     '<div class="annual-budget-summary"><div><span>Budget annuel prévu</span><strong>'+euro(plannedTotal)+'</strong></div><div><span>Dépenses enregistrées</span><strong>'+euro(actualTotal)+'</strong></div><div class="'+(diff<0?'is-over':'')+'"><span>'+(diff<0?'Dépassement annuel':'Budget restant')+'</span><strong>'+euro(Math.abs(diff))+'</strong></div></div>'+
+    categoryMarkup+
     '<div class="annual-budget-months">'+rows+'</div>'+
     (session.role==='admin'?'<details class="annual-budget-settings"><summary><span>⚙ Modifier le prévisionnel mensuel</span><small>Définir le montant prévu pour chacun des 12 mois</small></summary><form id="annual-budget-form"><div class="annual-target-grid">'+fields+'</div><div class="budget-form-footer"><p id="annual-budget-message" class="save-message">Les montants sont partagés avec les membres du foyer. Les plafonds mensuels existants sont proposés par défaut.</p><button class="primary-btn" type="submit">Enregistrer le prévisionnel</button></div></form></details>':'<p class="budget-readonly-note">Seul un administrateur peut modifier le prévisionnel annuel.</p>')+
     '</section>';
@@ -172,6 +186,7 @@ export async function renderBudget(session) {
     renderExpenseHistory(host);
     host.querySelector('#monthly-budget-form')?.addEventListener('submit',e=>saveMonthlyBudgets(e,session));
     host.querySelector('#annual-budget-form')?.addEventListener('submit',e=>saveAnnualBudget(e,session,year));
+    host.querySelector('#annual-category-form')?.addEventListener('submit',e=>saveAnnualCategoryBudget(e,session,year));
   } catch(error) {
     host.innerHTML='<section class="panel error-panel"><h3>Impossible de charger les dépenses</h3><p>'+esc(error.message)+'</p><button class="secondary-btn" data-action="retry-expenses">Réessayer</button></section>';
   }
@@ -191,6 +206,25 @@ async function saveAnnualBudget(event,session,year) {
   button.disabled=true;button.textContent='Enregistrement…';
   try {
     await setDoc(doc(db,'households',session.householdId,'settings','annualBudget-'+year),{year,monthlyTargets,updatedAt:serverTimestamp(),updatedBy:session.user&&session.user.uid||null});
+    await renderBudget(session);
+  } catch(error){message.textContent='Enregistrement impossible : '+error.message;message.className='save-message error';button.disabled=false;button.textContent='Réessayer';}
+}
+async function saveAnnualCategoryBudget(event,session,year) {
+  event.preventDefault();
+  const formEl=event.currentTarget,button=formEl.querySelector('[type="submit"]'),message=formEl.querySelector('#annual-category-message');
+  if(session.role!=='admin')return;
+  const categoryTargets={};
+  const data=new FormData(formEl);
+  for(const [key] of categories){
+    const raw=String(data.get(key)||'').trim();
+    if(!raw){categoryTargets[key]=0;continue;}
+    const value=Number(raw);
+    if(!Number.isFinite(value)||value<0){message.textContent='Les montants doivent être des nombres positifs ou nuls.';message.className='save-message error';return;}
+    categoryTargets[key]=Math.round(value*100)/100;
+  }
+  button.disabled=true;button.textContent='Enregistrement…';
+  try {
+    await setDoc(doc(db,'households',session.householdId,'settings','annualBudget-'+year),{year,categoryTargets,updatedAt:serverTimestamp(),updatedBy:session.user&&session.user.uid||null},{merge:true});
     await renderBudget(session);
   } catch(error){message.textContent='Enregistrement impossible : '+error.message;message.className='save-message error';button.disabled=false;button.textContent='Réessayer';}
 }
