@@ -28,7 +28,7 @@ function projectCard(item) {
   const budget=Number(item.budget)||0, spent=Number(item.spent)||0;
   const percent=budget>0?Math.min(100,Math.round(spent/budget*100)):0;
   const remaining=budget-spent;
-  return '<article class="project-card"><div class="project-card-top"><div><span class="project-category">'+esc((categories.find(x=>x[0]===item.category)||categories[5])[1])+'</span><h4>'+esc(item.title||'Projet sans nom')+'</h4></div><span class="project-status status-'+esc(item.status||'planned')+'">'+esc(statusLabel(item.status))+'</span></div>'+
+  return '<article class="project-card" data-search-id="'+esc(item.id)+'"><div class="project-card-top"><div><span class="project-category">'+esc((categories.find(x=>x[0]===item.category)||categories[5])[1])+'</span><h4>'+esc(item.title||'Projet sans nom')+'</h4></div><span class="project-status status-'+esc(item.status||'planned')+'">'+esc(statusLabel(item.status))+'</span></div>'+
     '<div class="project-dates"><span>Début : '+dateLabel(item.startDate)+'</span><span>Fin : '+dateLabel(item.endDate)+'</span></div>'+
     '<div class="project-budget"><div><span>Budget prévu</span><strong>'+euro(budget)+'</strong></div><div><span>Dépensé</span><strong>'+euro(spent)+'</strong></div><div><span>'+(remaining>=0?'Restant':'Dépassement')+'</span><strong class="'+(remaining<0?'over-budget':'')+'">'+euro(Math.abs(remaining))+'</strong></div></div>'+
     (budget>0?'<div class="project-progress"><div><span>Consommation du budget</span><b>'+percent+' %</b></div><div class="progress-track"><span style="width:'+percent+'%"></span></div></div>':'')+
