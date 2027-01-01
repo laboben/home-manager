@@ -1,0 +1,84 @@
+import { collection, deleteDoc, doc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { db } from './firebase.js';
+
+let membersCache = [];
+
+function escapeHtml(value = '') {
+  return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function roleLabel(role) {
+  return ({admin:'Administrateur', member:'Membre', reader:'Lecteur'})[role] || 'Rôle inconnu';
+}
+function joinedDate(value) {
+  if (!value) return 'Date inconnue';
+  const date = value.toDate ? value.toDate() : new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Date inconnue' : new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'long',year:'numeric'}).format(date);
+}
+function memberCard(member, session) {
+  const isSelf = member.uid === session.user?.uid;
+  const canManage = session.role === 'admin' && !isSelf;
+  return `<article class="member-card">
+    <div class="member-avatar">${escapeHtml((member.email || member.uid || '?').slice(0,1).toUpperCase())}</div>
+    <div class="member-main"><h4>${escapeHtml(member.email || 'Adresse e-mail indisponible')}${isSelf ? ' <span class="member-you">(vous)</span>' : ''}</h4><p>Depuis le ${escapeHtml(joinedDate(member.joinedAt))}</p></div>
+    <div class="member-role"><span class="role-pill role-${escapeHtml(member.role)}">${escapeHtml(roleLabel(member.role))}</span>
+      ${canManage ? `<label class="member-role-select"><span>Modifier le rôle</span><select data-member-role="${escapeHtml(member.uid)}"><option value="admin" ${member.role==='admin'?'selected':''}>Administrateur</option><option value="member" ${member.role==='member'?'selected':''}>Membre</option><option value="reader" ${member.role==='reader'?'selected':''}>Lecteur</option></select></label><div class="member-actions"><button class="secondary-btn" data-action="save-member-role" data-member-id="${escapeHtml(member.uid)}">Enregistrer</button><button class="danger-btn" data-action="remove-member" data-member-id="${escapeHtml(member.uid)}">Retirer</button></div>` : ''}
+    </div>
+  </article>`;
+}
+export async function renderHousehold(session) {
+  const host = document.querySelector('#page-body');
+  if (!host) return;
+  host.innerHTML = '<section class="panel loading-panel">Chargement des membres du foyer…</section>';
+  try {
+    if (!session.householdId) throw new Error('Aucun foyer actif dans votre session. Reconnectez-vous.');
+    const snapshot = await getDocs(collection(db,'households',session.householdId,'members'));
+    if (!document.querySelector('#page-body')) return;
+    membersCache = snapshot.docs.map(item => ({id:item.id, ...item.data(), uid:item.data().uid || item.id}))
+      .sort((a,b) => (a.role === 'admin' ? -1 : 0) - (b.role === 'admin' ? -1 : 0) || String(a.email || '').localeCompare(String(b.email || ''),'fr'));
+    const admins = membersCache.filter(member => member.role === 'admin').length;
+    host.innerHTML = `
+      <section class="member-summary">
+        <div><strong>${membersCache.length}</strong><span>${membersCache.length > 1 ? 'personnes dans le foyer' : 'personne dans le foyer'}</span></div>
+        <div><strong>${admins}</strong><span>${admins > 1 ? 'administrateurs' : 'administrateur'}</span></div>
+      </section>
+      <section class="panel member-info-panel"><div class="form-section-heading"><div><p class="eyebrow">ESPACE PARTAGÉ</p><h3>Les membres de votre foyer</h3></div><span class="soft-tag">${session.role === 'admin' ? 'Gestion des accès' : 'Consultation'}</span></div>
+        <p class="muted member-help">${session.role === 'admin' ? 'Vous pouvez modifier le rôle des autres membres ou leur retirer l’accès au foyer.' : 'Vous pouvez consulter les personnes qui ont accès à cet espace.'}</p>
+        <div class="member-list">${membersCache.length ? membersCache.map(member => memberCard(member,session)).join('') : '<div class="empty-members">Aucun membre trouvé.</div>'}</div>
+      </section>
+      <section class="panel member-invite-note"><h3>Ajouter une personne</h3><p>Pour inviter une nouvelle personne par e-mail, il faut mettre en place une invitation sécurisée et son acceptation par le compte destinataire. Cette étape nécessite un mécanisme serveur ; aucun accès ne sera accordé sur la seule base d’une adresse e-mail saisie.</p></section>`;
+  } catch (error) {
+    host.innerHTML = `<section class="panel error-panel"><h3>Impossible de charger les membres</h3><p>${escapeHtml(error.message)}</p><button class="secondary-btn" data-action="retry-household">Réessayer</button></section>`;
+  }
+}
+export async function handleHouseholdAction(action, session) {
+  const type = action.dataset.action;
+  if (type === 'retry-household') return renderHousehold(session);
+  if (session.role !== 'admin') return alert('Seul un administrateur peut gérer les accès.');
+  const memberId = action.dataset.memberId;
+  const member = membersCache.find(item => item.uid === memberId);
+  if (!member) return;
+  if (memberId === session.user?.uid) return alert('Vous ne pouvez pas modifier ou retirer votre propre accès depuis cette page.');
+  if (type === 'save-member-role') {
+    const select = document.querySelector(`[data-member-role="${CSS.escape(memberId)}"]`);
+    const role = select?.value;
+    if (!['admin','member','reader'].includes(role)) return;
+    if (role === member.role) return;
+    if (member.role === 'admin' && role !== 'admin' && membersCache.filter(item => item.role === 'admin').length <= 1) {
+      return alert('Le foyer doit conserver au moins un administrateur.');
+    }
+    try {
+      await updateDoc(doc(db,'households',session.householdId,'members',memberId),{role,updatedAt:serverTimestamp()});
+      await renderHousehold(session);
+    } catch (error) { alert(`Modification du rôle impossible : ${error.message}`); }
+  }
+  if (type === 'remove-member') {
+    if (member.role === 'admin' && membersCache.filter(item => item.role === 'admin').length <= 1) {
+      return alert('Le foyer doit conserver au moins un administrateur.');
+    }
+    if (!confirm(`Retirer ${member.email || 'ce membre'} du foyer ? Cette personne perdra l’accès aux données partagées.`)) return;
+    try {
+      await deleteDoc(doc(db,'households',session.householdId,'members',memberId));
+      await renderHousehold(session);
+    } catch (error) { alert(`Suppression du membre impossible : ${error.message}`); }
+  }
+}
