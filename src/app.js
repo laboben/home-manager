@@ -6,7 +6,7 @@ import { renderDocuments, handleDocumentAction } from './documents.js';
 import { renderJournal, handleJournalAction } from './journal.js';
 import { renderHousehold, handleHouseholdAction } from './household.js';
 import { renderDashboard, renderStatistics } from './insights.js';
-import { renderSettings, handleSettingsAction } from './settings.js';
+import { renderSettings, handleSettingsAction, handleSettingsFileChange } from './settings.js';
 
 const modules = [
   { id: 'dashboard', label: 'Vue d’ensemble', icon: '⌂', group: 'home' },
@@ -772,6 +772,12 @@ function observeMobileForms() {
   mobileFormObserver = new MutationObserver(() => { enhanceMobileForms(host); revealSearchTarget(host); });
   mobileFormObserver.observe(host, { childList: true, subtree: true });
 }
+
+document.addEventListener('change', event => {
+  if (event.target?.id === 'backup-file') {
+    handleSettingsFileChange(event.target.files?.[0], currentSession);
+  }
+});
 
 document.addEventListener('click', event => {
   const page = event.target.closest('[data-page]');
