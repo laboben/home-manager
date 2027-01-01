@@ -74,8 +74,8 @@ export async function handleSettingsFileChange(file, session = {}) {
     }
     for (const name of restorableCollections) {
       if (name === 'settings') {
-        if (backup.data.settings !== undefined && (!Array.isArray(backup.data.settings) || backup.data.settings.some(row => !row || typeof row.id !== 'string'))) throw new Error('La section des paramètres est invalide.');
-      } else if (backup.data[name] !== undefined && (!Array.isArray(backup.data[name]) || backup.data[name].some(row => !row || typeof row.id !== 'string' || !row.id || typeof row !== 'object'))) {
+        if (backup.data.settings !== undefined && (!Array.isArray(backup.data.settings) || backup.data.settings.some(row => !row || typeof row.id !== 'string' || !row.id || row.id.includes('/')))) throw new Error('La section des paramètres est invalide.');
+      } else if (backup.data[name] !== undefined && (!Array.isArray(backup.data[name]) || backup.data[name].some(row => !row || typeof row.id !== 'string' || !row.id || row.id.includes('/') || typeof row !== 'object'))) {
         throw new Error('La section « ' + name + ' » est invalide.');
       }
     }
