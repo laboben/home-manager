@@ -1,0 +1,74 @@
+import { addDoc, collection, deleteDoc, doc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { db } from './firebase.js';
+
+let items = [];
+let editingId = null;
+const categories = [['housing','Logement / crédit'],['energy','Énergie / eau'],['insurance','Assurances'],['taxes','Impôts / taxes'],['maintenance','Entretien / réparations'],['equipment','Équipements / mobilier'],['works','Travaux'],['subscriptions','Abonnements'],['other','Autre']];
+const methods = [['card','Carte bancaire'],['transfer','Virement'],['direct_debit','Prélèvement'],['cash','Espèces'],['cheque','Chèque'],['other','Autre']];
+const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const euro = value => new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(Number(value)||0);
+const dateLabel = value => value ? new Intl.DateTimeFormat('fr-FR').format(new Date(value+'T12:00:00')) : '—';
+const options = (list, selected) => list.map(pair => '<option value="'+pair[0]+'" '+(selected===pair[0]?'selected':'')+'>'+pair[1]+'</option>').join('');
+function form(item) {
+  const d = new Date();
+  const today = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  return '<form id="expense-form" class="expense-form"><section class="panel form-panel"><div class="form-section-heading"><div><p class="eyebrow">'+(editingId?'MODIFICATION':'NOUVELLE DÉPENSE')+'</p><h3>'+(editingId?'Modifier la dépense':'Enregistrer une dépense')+'</h3></div></div><div class="form-grid">'+
+    '<label class="form-field"><span>Libellé</span><input name="title" required maxlength="120" value="'+esc(item.title)+'" placeholder="Ex. Facture d’électricité"></label>'+
+    '<label class="form-field"><span>Montant (€)</span><input name="amount" type="number" required min="0.01" step="0.01" inputmode="decimal" value="'+esc(item.amount)+'"></label>'+
+    '<label class="form-field"><span>Date</span><input name="date" type="date" required value="'+esc(item.date||today)+'"></label>'+
+    '<label class="form-field"><span>Catégorie</span><select name="category">'+options(categories,item.category||'housing')+'</select></label>'+
+    '<label class="form-field"><span>Moyen de paiement</span><select name="paymentMethod">'+options(methods,item.paymentMethod||'card')+'</select></label>'+
+    '<label class="form-field"><span>Fréquence</span><select name="recurrence">'+options([['once','Ponctuelle'],['monthly','Mensuelle'],['quarterly','Trimestrielle'],['yearly','Annuelle']],item.recurrence||'once')+'</select></label></div>'+
+    '<label class="form-field full-field"><span>Notes / référence</span><textarea name="notes" rows="3" maxlength="1500">'+esc(item.notes)+'</textarea></label>'+
+    '<div class="expense-form-actions"><p id="expense-message" class="save-message">Les dépenses sont partagées avec les membres du foyer.</p><div><button class="secondary-btn" type="button" data-action="cancel-expense">Annuler</button> <button class="primary-btn" type="submit">'+(editingId?'Enregistrer les modifications':'Ajouter la dépense')+'</button></div></div></section></form>';
+}
+export async function renderBudget(session) {
+  const host=document.querySelector('#page-body');
+  if(!host)return;
+  host.innerHTML='<section class="panel loading-panel">Chargement des dépenses…</section>';
+  editingId=null;
+  try {
+    if(!session.householdId)throw new Error('Aucun foyer actif. Reconnectez-vous.');
+    const snap=await getDocs(collection(db,'households',session.householdId,'expenses'));
+    items=snap.docs.map(x=>Object.assign({id:x.id},x.data())).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+    const now=new Date(), month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0'), year=String(now.getFullYear());
+    const totalMonth=items.filter(x=>(x.date||'').slice(0,7)===month).reduce((s,x)=>s+(Number(x.amount)||0),0);
+    const totalYear=items.filter(x=>(x.date||'').startsWith(year)).reduce((s,x)=>s+(Number(x.amount)||0),0);
+    host.innerHTML='<section class="expense-summary"><div><strong>'+euro(totalMonth)+'</strong><span>Dépenses du mois</span></div><div><strong>'+euro(totalYear)+'</strong><span>Dépenses de l’année</span></div><div><strong>'+items.length+'</strong><span>Dépenses enregistrées</span></div></section>'+form({})+
+      '<section class="expense-list-section"><div class="panel-heading"><div><p class="eyebrow">HISTORIQUE</p><h3>Vos dépenses</h3></div><span class="soft-tag">'+items.length+' opération(s)</span></div>'+
+      (items.length?'<div class="expense-table-wrap"><table class="expense-table"><thead><tr><th>Date</th><th>Dépense</th><th>Catégorie</th><th>Paiement</th><th class="amount-cell">Montant</th><th>Actions</th></tr></thead><tbody>'+
+      items.map(x=>'<tr><td>'+dateLabel(x.date)+'</td><td><strong>'+esc(x.title)+'</strong>'+(x.notes?'<small>'+esc(x.notes)+'</small>':'')+'</td><td>'+esc((categories.find(c=>c[0]===x.category)||categories[8])[1])+'</td><td>'+esc((methods.find(m=>m[0]===x.paymentMethod)||methods[5])[1])+'</td><td class="amount-cell">'+euro(x.amount)+'</td><td><div class="expense-actions"><button class="secondary-btn" type="button" data-action="edit-expense" data-id="'+esc(x.id)+'">Modifier</button><button class="danger-btn" type="button" data-action="delete-expense" data-id="'+esc(x.id)+'">Supprimer</button></div></td></tr>').join('')+
+      '</tbody></table></div>':'<div class="empty-expenses"><div class="empty-illustration">€</div><h4>Aucune dépense enregistrée</h4><p>Ajoutez votre première dépense pour commencer le suivi du budget.</p></div>')+'</section>';
+    host.querySelector('#expense-form').addEventListener('submit',e=>saveExpense(e,session));
+  } catch(error) {
+    host.innerHTML='<section class="panel error-panel"><h3>Impossible de charger les dépenses</h3><p>'+esc(error.message)+'</p><button class="secondary-btn" data-action="retry-expenses">Réessayer</button></section>';
+  }
+}
+async function saveExpense(event,session) {
+  event.preventDefault();
+  const formEl=event.currentTarget, button=formEl.querySelector('[type="submit"]'), message=formEl.querySelector('#expense-message');
+  const raw=Object.fromEntries(new FormData(formEl).entries());
+  raw.title=(raw.title||'').trim();raw.notes=(raw.notes||'').trim();raw.amount=Number(raw.amount);
+  if(!raw.title||!raw.date||!Number.isFinite(raw.amount)||raw.amount<=0){message.textContent='Renseignez un libellé, une date et un montant supérieur à 0 €.';message.className='save-message error';return;}
+  button.disabled=true;button.textContent='Enregistrement…';
+  try {
+    const ref=collection(db,'households',session.householdId,'expenses');
+    const data=Object.assign({},raw,{updatedAt:serverTimestamp(),updatedBy:session.user&&session.user.uid||null});
+    if(editingId)await updateDoc(doc(ref,editingId),data);
+    else await addDoc(ref,Object.assign({},data,{createdAt:serverTimestamp(),createdBy:session.user&&session.user.uid||null}));
+    await renderBudget(session);
+  } catch(error) { message.textContent='Enregistrement impossible : '+error.message;message.className='save-message error';button.disabled=false; }
+}
+export async function handleBudgetAction(action,session) {
+  const id=action.dataset.id;
+  if(action.dataset.action==='retry-expenses')return renderBudget(session);
+  if(action.dataset.action==='cancel-expense') { editingId=null;const host=document.querySelector('#page-body');const old=host&&host.querySelector('#expense-form');if(old){old.outerHTML=form({});host.querySelector('#expense-form').addEventListener('submit',e=>saveExpense(e,session));}return; }
+  if(action.dataset.action==='edit-expense') {
+    const item=items.find(x=>x.id===id);if(!item)return;editingId=id;
+    const host=document.querySelector('#page-body'),old=host&&host.querySelector('#expense-form');if(old){old.outerHTML=form(item);host.querySelector('#expense-form').addEventListener('submit',e=>saveExpense(e,session));host.querySelector('#expense-form').scrollIntoView({behavior:'smooth',block:'start'});}return;
+  }
+  if(action.dataset.action==='delete-expense') {
+    const item=items.find(x=>x.id===id);if(!item||!confirm('Supprimer la dépense « '+item.title+' » de '+euro(item.amount)+' ?'))return;
+    try{await deleteDoc(doc(db,'households',session.householdId,'expenses',id));await renderBudget(session);}catch(error){alert('Suppression impossible : '+error.message);}
+  }
+}
