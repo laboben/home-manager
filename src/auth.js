@@ -66,6 +66,26 @@ function renderOnboarding(user) {
     } catch(error) { message(error.message); button.disabled=false; button.textContent='Créer mon foyer'; }
   };
 }
+async function acceptInvitation(user, token) {
+  const params = new URLSearchParams(location.search);
+  const householdId = params.get('household');
+  if (!householdId) throw new Error('Lien d’invitation incomplet. Demandez un nouveau lien à l’administrateur.');
+  const invitationRef = doc(db,'households',householdId,'invitations',token);
+  const invitation = await getDoc(invitationRef);
+  if (!invitation.exists()) throw new Error('Cette invitation est introuvable ou a déjà été utilisée.');
+  const data = invitation.data();
+  if (String(data.email || '').toLowerCase() !== String(user.email || '').toLowerCase()) {
+    throw new Error('Cette invitation a été envoyée à une autre adresse e-mail. Connectez-vous avec l’adresse invitée.');
+  }
+  if (!['member','reader'].includes(data.role)) throw new Error('Le rôle de cette invitation est invalide.');
+  const batch = writeBatch(db);
+  batch.set(doc(db,'households',householdId,'members',user.uid), {
+    uid:user.uid,email:user.email,role:data.role,joinedAt:serverTimestamp()
+  });
+  batch.set(doc(db,'users',user.uid), {email:user.email,householdId,createdAt:serverTimestamp()});
+  batch.delete(invitationRef);
+  await batch.commit();
+}
 export async function renderAuth(user) {
   if (!firebaseConfigured) {
     shell('<p class="eyebrow">CONFIGURATION REQUISE</p><h1>Connexion Firebase non configurée</h1><p class="auth-subtitle">Les paramètres Firebase doivent être ajoutés dans le fichier .env.local avant de pouvoir utiliser les comptes.</p>');
@@ -75,7 +95,26 @@ export async function renderAuth(user) {
   if (!user.emailVerified) { renderVerification(user); return; }
   try {
     const account = await getDoc(doc(db,'users',user.uid));
-    if (!account.exists() || !account.data().householdId) { renderOnboarding(user); return; }
+    if (!account.exists() || !account.data().householdId) {
+      const params = new URLSearchParams(location.search);
+      const token = params.get('invitation');
+      if (token) {
+        shell('<p class="eyebrow">INVITATION AU FOYER</p><h1>Rejoindre le foyer</h1><p class="auth-subtitle">Vérification de votre invitation…</p><p id="auth-message" class="auth-message" aria-live="polite"></p>');
+        try {
+          await acceptInvitation(user,token);
+          const cleanUrl = new URL(location.href);
+          cleanUrl.searchParams.delete('invitation'); cleanUrl.searchParams.delete('household');
+          history.replaceState({},'',cleanUrl);
+          location.reload();
+        } catch(error) {
+          shell('<h1>Invitation impossible à accepter</h1><p class="auth-subtitle" id="invite-error"></p><button class="auth-text-button" id="logout">Se déconnecter</button>');
+          document.querySelector('#invite-error').textContent=error.message;
+          document.querySelector('#logout').onclick=()=>signOut(auth);
+        }
+        return;
+      }
+      renderOnboarding(user); return;
+    }
     const membership = await getDoc(doc(db,'households',account.data().householdId,'members',user.uid));
     if (!membership.exists()) { shell('<h1>Accès au foyer indisponible</h1><p class="auth-subtitle">Votre compte ne possède plus d’adhésion valide à ce foyer. Contactez son administrateur.</p><button class="auth-text-button" id="logout">Se déconnecter</button>'); document.querySelector('#logout').onclick=()=>signOut(auth); return; }
     const { renderApp } = await import('./app.js');
