@@ -116,16 +116,12 @@ export async function renderMeters(session) {
     const total = readings.length;
     const activeMeters = groups.length;
     const currentMonth = todayKey().slice(0,7);
-    const monthUse = groups.reduce((sum,group)=>{
-      const entries=group.entries.filter(item=>String(item.date).slice(0,7)<=currentMonth);
-      const deltas=periodConsumption(entries);
-      return sum+deltas.filter(item=>String(item.date).slice(0,7)===currentMonth).reduce((s,item)=>s+Math.max(0,item.consumption),0);
-    },0);
+    const monthReadings = readings.filter(item=>String(item.date).slice(0,7)===currentMonth).length;
     host.innerHTML = `
       <section class="meter-summary-grid">
         <div><span>Compteurs suivis</span><strong>${activeMeters}</strong></div>
         <div><span>Relevés enregistrés</span><strong>${total}</strong></div>
-        <div><span>Consommation relevée ce mois*</span><strong>${numberLabel(monthUse)}</strong><small>*Somme des index différenciés, unités non cumulables entre compteurs.</small></div>
+        <div><span>Relevés effectués ce mois</span><strong>${monthReadings}</strong></div>
       </section>
       ${readingForm()}
       <section class="meter-list-section">
