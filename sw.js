@@ -1,4 +1,4 @@
-const CACHE_NAME = 'home-manager-pwa-v1';
+const CACHE_NAME = 'home-manager-pwa-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -30,7 +30,6 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigation: prefer the latest app, but keep the shell available offline.
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request).then(response => {
@@ -44,8 +43,6 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Cache only the app shell and Vite-built static assets.
-  // Firebase/Auth/Firestore requests are deliberately never cached.
   const isStaticAsset = url.pathname.includes('/assets/') ||
     url.pathname.endsWith('/manifest.webmanifest') ||
     url.pathname.endsWith('/icon-192.svg') ||
