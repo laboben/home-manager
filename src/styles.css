@@ -406,3 +406,7 @@
 .recurring-expense-date{display:flex;flex-direction:column;align-items:flex-end;gap:4px;white-space:nowrap}
 .recurring-expense-date b{font-size:12px}
 @media(max-width:600px){.recurring-expenses-list{grid-template-columns:1fr}.recurring-expense-card{padding:12px}}
+
+.recurring-pay-btn{align-self:flex-start;margin-top:5px;padding:7px 10px;font-size:11px;white-space:normal}
+.recurring-expense-main{align-items:flex-start}
+@media(max-width:600px){.recurring-pay-btn{width:100%;text-align:center}.recurring-expense-card{align-items:flex-start}.recurring-expense-date{padding-top:2px}}
