@@ -2,6 +2,7 @@ import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, setDoc, serverTime
 import { db } from './firebase.js';
 import { renderBudget, handleBudgetAction } from './budget.js';
 import { renderProjects, handleProjectAction } from './projects.js';
+import { renderDocuments, handleDocumentAction } from './documents.js';
 
 const modules = [
   { id: 'dashboard', label: 'Vue d’ensemble', icon: '⌂', group: 'home' },
@@ -564,7 +565,7 @@ async function saveLogement(event) {
 }
 function pageContent() {
   if (active === 'dashboard') return dashboard();
-  if (active === 'logement' || active === 'pieces' || active === 'equipements' || active === 'entretien' || active === 'budget' || active === 'travaux') return '';
+  if (active === 'logement' || active === 'pieces' || active === 'equipements' || active === 'entretien' || active === 'budget' || active === 'travaux' || active === 'documents') return '';
   const [title, description] = titles[active];
   const module = modules.find(m => m.id === active);
   return `<section class="module-intro"><div class="module-symbol">${module.icon}</div><div><p class="eyebrow">MODULE HOME MANAGER</p><h2>${title}</h2><p class="muted">${description}</p></div></section><section class="panel module-placeholder"><div class="empty-illustration">${module.icon}</div><h3>Votre espace ${title.toLowerCase()}</h3><p>Ce module sera développé dans une prochaine étape. Sa structure est déjà intégrée à Home Manager.</p><button class="secondary-btn" data-page="dashboard">Retour au tableau de bord</button></section>`;
@@ -594,6 +595,7 @@ export function renderApp(session) {
   if (active === 'entretien') renderEntretien();
   if (active === 'budget') renderBudget(currentSession);
   if (active === 'travaux') renderProjects(currentSession);
+  if (active === 'documents') renderDocuments(currentSession);
 }
 document.addEventListener('click', event => {
   const page = event.target.closest('[data-page]');
@@ -617,6 +619,7 @@ document.addEventListener('click', event => {
     if (action.dataset.action === 'retry-tasks') renderEntretien();
     if (['retry-expenses','edit-expense','delete-expense','cancel-expense'].includes(action.dataset.action)) handleBudgetAction(action,currentSession);
     if (['retry-projects','edit-project','delete-project','cancel-project'].includes(action.dataset.action)) handleProjectAction(action,currentSession);
+    if (['retry-documents','edit-document','delete-document','cancel-document-edit'].includes(action.dataset.action)) handleDocumentAction(action,currentSession);
     if (action.dataset.action === 'edit-task') editTask(action.dataset.taskId);
     if (action.dataset.action === 'delete-task') deleteTask(action.dataset.taskId);
     if (action.dataset.action === 'complete-task') completeTask(action.dataset.taskId);
