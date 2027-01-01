@@ -869,3 +869,17 @@ p,small,strong,span,h1,h2,h3,h4,label{overflow-wrap:anywhere}
 .dashboard-order-actions{display:flex;gap:5px;flex:0 0 auto}
 .dashboard-order-actions .secondary-btn{width:34px;height:34px;min-height:34px;padding:0;border-radius:10px}
 .dashboard-order-actions .secondary-btn:disabled{opacity:.3;cursor:not-allowed}
+
+/* Paramètres repliables : tableau de bord */
+.settings-collapsible{width:100%}
+.settings-collapsible-summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;min-height:54px}
+.settings-collapsible-summary::-webkit-details-marker{display:none}
+.settings-collapsible-summary::marker{content:""}
+.settings-collapsible-title{display:grid;gap:3px;flex:1;min-width:0}
+.settings-collapsible-title strong{font-size:1rem;color:var(--text)}
+.settings-collapsible-title small{font-size:.82rem;color:var(--muted);line-height:1.35}
+.settings-collapsible-chevron{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--surface-soft);color:var(--muted);transition:transform .2s ease}
+.settings-collapsible[open] .settings-collapsible-chevron{transform:rotate(180deg)}
+.settings-collapsible-content{padding-top:12px}
+.dashboard-settings-card{padding:16px 18px}
+@media(max-width:700px){.dashboard-settings-card{padding:13px 14px}.settings-collapsible-summary{gap:9px;min-height:48px}}
