@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, setDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from './firebase.js';
 
 const modules = [
@@ -34,6 +34,8 @@ const titles = {
 let active = 'dashboard';
 let sidebarOpen = false;
 let currentSession = {};
+let roomsCache = [];
+let editingRoomId = null;
 
 function getTheme() {
   return localStorage.getItem('hm-theme') || 'system';
@@ -149,6 +151,122 @@ async function renderLogement() {
     host.innerHTML = `<section class="panel error-panel"><h3>Impossible de charger la fiche logement</h3><p>${escapeHtml(error.message)}</p><p class="muted">Vérifiez votre connexion puis réessayez.</p><button class="secondary-btn" data-action="retry-home">Réessayer</button></section>`;
   }
 }
+
+function roomForm(room = {}) {
+  const options = [
+    ['living','Salon / séjour'], ['kitchen','Cuisine'], ['bedroom','Chambre'],
+    ['bathroom','Salle de bains'], ['toilet','WC'], ['office','Bureau'],
+    ['laundry','Buanderie'], ['garage','Garage'], ['storage','Rangement'], ['other','Autre']
+  ];
+  return `
+    <form id="room-form" class="room-form">
+      <section class="panel form-panel">
+        <div class="form-section-heading"><div><p class="eyebrow">${editingRoomId ? 'MODIFICATION' : 'NOUVEL ESPACE'}</p><h3>${editingRoomId ? 'Modifier la pièce' : 'Ajouter une pièce'}</h3></div>${editingRoomId ? '<span class="soft-tag">Édition</span>' : ''}</div>
+        <div class="form-grid">
+          ${field('Nom de la pièce', 'name', room.name || '', 'text', 'required maxlength="60" placeholder="Ex. Chambre parentale"')}
+          ${selectField('Type de pièce', 'type', room.type || 'bedroom', options)}
+          ${field('Surface (m²)', 'area', room.area ?? '', 'number', 'min="0" step="0.1" inputmode="decimal"')}
+          ${field('Étage / niveau', 'floor', room.floor || '', 'text', 'maxlength="40" placeholder="Ex. Rez-de-chaussée, 1er étage"')}
+        </div>
+        <label class="form-field full-field"><span>Notes</span><textarea name="notes" rows="3" maxlength="1000" placeholder="Informations complémentaires…">${escapeHtml(room.notes || '')}</textarea></label>
+        <div class="room-form-actions"><p id="room-save-message" class="save-message" aria-live="polite">${editingRoomId ? 'Modifiez les informations puis enregistrez.' : 'Ajoutez les pièces de votre logement une par une.'}</p><div><button class="secondary-btn" type="button" data-action="cancel-room-edit">${editingRoomId ? 'Annuler' : 'Effacer'}</button> <button class="primary-btn" type="submit">${editingRoomId ? 'Enregistrer les modifications' : 'Ajouter la pièce'}</button></div></div>
+      </section>
+    </form>`;
+}
+function roomTypeLabel(type) {
+  return ({living:'Salon / séjour', kitchen:'Cuisine', bedroom:'Chambre', bathroom:'Salle de bains', toilet:'WC', office:'Bureau', laundry:'Buanderie', garage:'Garage', storage:'Rangement', other:'Autre'})[type] || 'Autre';
+}
+async function renderPieces() {
+  const host = document.querySelector('#page-body');
+  if (!host) return;
+  host.innerHTML = '<section class="panel loading-panel">Chargement des pièces…</section>';
+  editingRoomId = null;
+  try {
+    const householdId = currentSession.householdId;
+    if (!householdId) throw new Error('Aucun foyer actif dans votre session. Reconnectez-vous.');
+    const snapshot = await getDocs(collection(db, 'households', householdId, 'rooms'));
+    if (!document.querySelector('#page-body')) return;
+    roomsCache = snapshot.docs.map(item => ({id:item.id, ...item.data()})).sort((a,b) => String(a.name || '').localeCompare(String(b.name || ''), 'fr'));
+    host.innerHTML = `
+      <section class="rooms-summary"><div><strong>${roomsCache.length}</strong><span>${roomsCache.length > 1 ? 'pièces enregistrées' : 'pièce enregistrée'}</span></div><p class="muted">Les pièces sont partagées avec les membres de votre foyer.</p></section>
+      ${roomForm()}
+      <section class="rooms-list-section"><div class="panel-heading"><div><p class="eyebrow">VOTRE LOGEMENT</p><h3>Liste des pièces</h3></div><span class="soft-tag">${roomsCache.length} ${roomsCache.length > 1 ? 'espaces' : 'espace'}</span></div>
+      ${roomsCache.length ? `<div class="rooms-grid">${roomsCache.map(room => `
+        <article class="room-card">
+          <div class="room-card-icon">▦</div><div class="room-card-main"><h4>${escapeHtml(room.name || 'Pièce sans nom')}</h4><p>${escapeHtml(roomTypeLabel(room.type))}</p><div class="room-meta">${room.area !== null && room.area !== undefined && room.area !== '' ? `<span>${escapeHtml(room.area)} m²</span>` : ''}${room.floor ? `<span>${escapeHtml(room.floor)}</span>` : ''}</div>${room.notes ? `<p class="room-notes">${escapeHtml(room.notes)}</p>` : ''}</div>
+          <div class="room-card-actions"><button class="secondary-btn" type="button" data-action="edit-room" data-room-id="${escapeHtml(room.id)}">Modifier</button><button class="danger-btn" type="button" data-action="delete-room" data-room-id="${escapeHtml(room.id)}">Supprimer</button></div>
+        </article>`).join('')}</div>` : '<div class="empty-rooms"><div class="empty-illustration">▦</div><h4>Aucune pièce pour le moment</h4><p>Commencez par ajouter les espaces de votre logement à l’aide du formulaire ci-dessus.</p></div>'}
+      </section>`;
+    const form = host.querySelector('#room-form');
+    form.addEventListener('submit', saveRoom);
+  } catch (error) {
+    host.innerHTML = `<section class="panel error-panel"><h3>Impossible de charger les pièces</h3><p>${escapeHtml(error.message)}</p><button class="secondary-btn" data-action="retry-rooms">Réessayer</button></section>`;
+  }
+}
+async function saveRoom(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const message = form.querySelector('#room-save-message');
+  const raw = Object.fromEntries(new FormData(form).entries());
+  raw.name = raw.name.trim();
+  raw.floor = raw.floor.trim();
+  raw.notes = raw.notes.trim();
+  raw.area = raw.area === '' ? null : Number(raw.area);
+  if (!raw.name) {
+    message.textContent = 'Le nom de la pièce est obligatoire.';
+    message.className = 'save-message error';
+    form.elements.name.focus();
+    return;
+  }
+  if (raw.area !== null && (!Number.isFinite(raw.area) || raw.area < 0)) {
+    message.textContent = 'La surface doit être un nombre positif ou nul.';
+    message.className = 'save-message error';
+    return;
+  }
+  button.disabled = true;
+  button.textContent = 'Enregistrement…';
+  message.textContent = 'Enregistrement dans votre foyer…';
+  message.className = 'save-message';
+  try {
+    const roomsRef = collection(db, 'households', currentSession.householdId, 'rooms');
+    const payload = {...raw, updatedAt:serverTimestamp(), updatedBy:currentSession.user?.uid || null};
+    if (editingRoomId) {
+      await updateDoc(doc(roomsRef, editingRoomId), payload);
+    } else {
+      await addDoc(roomsRef, {...payload, createdAt:serverTimestamp(), createdBy:currentSession.user?.uid || null});
+    }
+    editingRoomId = null;
+    await renderPieces();
+  } catch (error) {
+    message.textContent = `Enregistrement impossible : ${error.message}`;
+    message.className = 'save-message error';
+    button.disabled = false;
+    button.textContent = editingRoomId ? 'Enregistrer les modifications' : 'Ajouter la pièce';
+  }
+}
+function editRoom(roomId) {
+  const room = roomsCache.find(item => item.id === roomId);
+  if (!room) return;
+  editingRoomId = roomId;
+  const host = document.querySelector('#page-body');
+  const formHost = host?.querySelector('#room-form');
+  if (!formHost) return;
+  formHost.outerHTML = roomForm(room);
+  host.querySelector('#room-form').addEventListener('submit', saveRoom);
+  host.querySelector('#room-form').scrollIntoView({behavior:'smooth', block:'start'});
+}
+async function deleteRoom(roomId) {
+  const room = roomsCache.find(item => item.id === roomId);
+  if (!room || !confirm(`Supprimer la pièce « ${room.name} » ? Cette action est définitive.`)) return;
+  try {
+    await deleteDoc(doc(db, 'households', currentSession.householdId, 'rooms', roomId));
+    await renderPieces();
+  } catch (error) {
+    alert(`Suppression impossible : ${error.message}`);
+  }
+}
+
 async function saveLogement(event) {
   event.preventDefault();
   const form = event.currentTarget;
@@ -192,7 +310,7 @@ async function saveLogement(event) {
 }
 function pageContent() {
   if (active === 'dashboard') return dashboard();
-  if (active === 'logement') return '';
+  if (active === 'logement' || active === 'pieces') return '';
   const [title, description] = titles[active];
   const module = modules.find(m => m.id === active);
   return `<section class="module-intro"><div class="module-symbol">${module.icon}</div><div><p class="eyebrow">MODULE HOME MANAGER</p><h2>${title}</h2><p class="muted">${description}</p></div></section><section class="panel module-placeholder"><div class="empty-illustration">${module.icon}</div><h3>Votre espace ${title.toLowerCase()}</h3><p>Ce module sera développé dans une prochaine étape. Sa structure est déjà intégrée à Home Manager.</p><button class="secondary-btn" data-page="dashboard">Retour au tableau de bord</button></section>`;
@@ -217,6 +335,7 @@ export function renderApp(session) {
   const today = document.querySelector('#today');
   if (today) today.textContent = new Intl.DateTimeFormat('fr-FR', {weekday:'long', day:'numeric', month:'long', year:'numeric'}).format(new Date());
   if (active === 'logement') renderLogement();
+  if (active === 'pieces') renderPieces();
 }
 document.addEventListener('click', event => {
   const page = event.target.closest('[data-page]');
@@ -235,6 +354,18 @@ document.addEventListener('click', event => {
       applyTheme(current === 'dark' ? 'light' : current === 'light' ? 'system' : 'dark');
     }
     if (action.dataset.action === 'retry-home') renderLogement();
+    if (action.dataset.action === 'retry-rooms') renderPieces();
+    if (action.dataset.action === 'edit-room') editRoom(action.dataset.roomId);
+    if (action.dataset.action === 'delete-room') deleteRoom(action.dataset.roomId);
+    if (action.dataset.action === 'cancel-room-edit') {
+      editingRoomId = null;
+      const host = document.querySelector('#page-body');
+      const form = host?.querySelector('#room-form');
+      if (form) {
+        form.outerHTML = roomForm();
+        host.querySelector('#room-form').addEventListener('submit', saveRoom);
+      }
+    }
     if (['toggle-menu','close-menu'].includes(action.dataset.action)) renderApp();
   }
 });
