@@ -376,7 +376,7 @@ async function renderEquipements() {
       ${equipmentForm()}
       <section class="equipment-list-section"><div class="panel-heading"><div><p class="eyebrow">INVENTAIRE DU FOYER</p><h3>Vos équipements</h3></div><span class="soft-tag">${equipmentCache.length} ${equipmentCache.length > 1 ? 'éléments' : 'élément'}</span></div>
       ${equipmentCache.length ? `<div class="equipment-grid">${equipmentCache.map(item => `
-        <article class="equipment-card">
+        <article class="equipment-card" data-search-id="${escapeHtml(item.id)}">
           <div class="equipment-card-icon">⌘</div><div class="equipment-card-main"><h4>${escapeHtml(item.name || 'Équipement sans nom')}</h4><p>${escapeHtml(equipmentCategoryLabel(item.category))}</p>
           <div class="equipment-meta">${roomName(item.roomId) ? `<span>⌂ ${escapeHtml(roomName(item.roomId))}</span>` : ''}${item.brand ? `<span>${escapeHtml(item.brand)}${item.model ? ' · ' + escapeHtml(item.model) : ''}</span>` : item.model ? `<span>${escapeHtml(item.model)}</span>` : ''}${item.purchaseDate ? `<span>Achat : ${escapeHtml(item.purchaseDate)}</span>` : ''}${item.warrantyEnd ? `<span>Garantie : ${escapeHtml(item.warrantyEnd)}</span>` : ''}</div>
           ${item.serialNumber || item.notes ? `<details class="mobile-card-details"><summary>Voir les détails complémentaires</summary>${item.serialNumber ? `<p class="equipment-detail">N° de série : ${escapeHtml(item.serialNumber)}</p>` : ''}${item.notes ? `<p class="equipment-notes">${escapeHtml(item.notes)}</p>` : ''}</details>` : ''}</div>
@@ -515,7 +515,7 @@ async function renderEntretien() {
       ${taskForm()}
       <section class="task-list-section"><div class="panel-heading"><div><p class="eyebrow">SUIVI DU LOGEMENT</p><h3>Vos tâches d’entretien</h3></div><span class="soft-tag">${taskCache.length} tâche(s)</span></div>
       ${taskCache.length ? `<div class="task-grid">${taskCache.map(task => `
-        <article class="task-card ${task.status === 'done' ? 'is-done' : ''}">
+        <article class="task-card ${task.status === 'done' ? 'is-done' : ''}" data-search-id="${escapeHtml(task.id)}">
           <div class="task-card-main"><div class="task-title-row"><h4>${escapeHtml(task.title || 'Tâche sans titre')}</h4><span class="task-status status-${escapeHtml(task.status || 'todo')}">${task.status === 'done' ? 'Terminée' : task.status === 'in_progress' ? 'En cours' : 'À faire'}</span></div>
           <p>${escapeHtml(taskCategoryLabel(task.category))} · ${escapeHtml(taskFrequencyLabel(task.frequency))}${roomName(task.roomId) ? ' · '+escapeHtml(roomName(task.roomId)) : ''}</p>
           <div class="task-meta"><span>Prochaine échéance : ${taskDate(task.nextDue)}</span>${task.lastDone ? `<span>Dernière réalisation : ${taskDate(task.lastDone)}</span>` : ''}<span>Priorité : ${task.priority === 'high' ? 'Haute' : task.priority === 'low' ? 'Basse' : 'Normale'}</span></div>
