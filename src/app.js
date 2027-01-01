@@ -39,6 +39,8 @@ let editingRoomId = null;
 let equipmentCache = [];
 let equipmentRooms = [];
 let editingEquipmentId = null;
+let taskCache = [];
+let editingTaskId = null;
 
 function getTheme() {
   return localStorage.getItem('hm-theme') || 'system';
@@ -394,6 +396,129 @@ async function deleteEquipment(id) {
   }
 }
 
+
+function taskDate(value) {
+  if (!value) return 'Non définie';
+  const date = new Date(`${value}T12:00:00`);
+  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('fr-FR').format(date);
+}
+function taskNextDate(lastDone, frequency) {
+  if (!lastDone || frequency === 'once') return '';
+  const date = new Date(`${lastDone}T12:00:00`);
+  const days = {daily:1, weekly:7, monthly:30, quarterly:90, yearly:365, biennial:730}[frequency];
+  if (!days) return '';
+  if (['monthly','quarterly','yearly','biennial'].includes(frequency)) {
+    date.setMonth(date.getMonth() + ({monthly:1,quarterly:3,yearly:12,biennial:24}[frequency]));
+  } else date.setDate(date.getDate() + days);
+  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+}
+const taskFrequencies = [['once','Ponctuelle'],['weekly','Hebdomadaire'],['monthly','Mensuelle'],['quarterly','Trimestrielle'],['yearly','Annuelle'],['biennial','Tous les 2 ans']];
+const taskCategories = [['cleaning','Nettoyage'],['heating','Chauffage / climatisation'],['plumbing','Plomberie'],['electrical','Électricité'],['garden','Jardin / extérieur'],['safety','Sécurité'],['appliance','Équipements'],['other','Autre']];
+function taskFrequencyLabel(value) { return taskFrequencies.find(([key]) => key === value)?.[1] || 'Ponctuelle'; }
+function taskCategoryLabel(value) { return taskCategories.find(([key]) => key === value)?.[1] || 'Autre'; }
+function taskForm(task = {}) {
+  const roomOptions = [['','Aucune pièce associée'], ...equipmentRooms.map(room => [room.id, room.name])];
+  return `
+    <form id="task-form" class="task-form">
+      <section class="panel form-panel">
+        <div class="form-section-heading"><div><p class="eyebrow">${editingTaskId ? 'MODIFICATION' : 'NOUVELLE TÂCHE'}</p><h3>${editingTaskId ? 'Modifier la tâche' : 'Planifier une tâche'}</h3></div>${editingTaskId ? '<span class="soft-tag">Édition</span>' : ''}</div>
+        <div class="form-grid">
+          ${field('Intitulé de la tâche','title',task.title || '','text','required maxlength="120" placeholder="Ex. Nettoyer les filtres de la VMC"')}
+          ${selectField('Catégorie','category',task.category || 'cleaning',taskCategories)}
+          ${selectField('Pièce associée','roomId',task.roomId || '',roomOptions)}
+          ${selectField('Fréquence','frequency',task.frequency || 'once',taskFrequencies)}
+          ${field('Dernière réalisation','lastDone',task.lastDone || '','date')}
+          ${field('Prochaine échéance','nextDue',task.nextDue || '','date')}
+          ${selectField('Statut','status',task.status || 'todo',[['todo','À faire'],['in_progress','En cours'],['done','Terminée']])}
+          ${selectField('Priorité','priority',task.priority || 'normal',[['low','Basse'],['normal','Normale'],['high','Haute']])}
+        </div>
+        <label class="form-field full-field"><span>Notes / consignes</span><textarea name="notes" rows="3" maxlength="1500" placeholder="Détails utiles, matériel nécessaire…">${escapeHtml(task.notes || '')}</textarea></label>
+        <div class="task-form-actions"><p id="task-save-message" class="save-message" aria-live="polite">${editingTaskId ? 'Modifiez les informations puis enregistrez.' : 'Les tâches récurrentes pourront être reprogrammées après réalisation.'}</p><div><button class="secondary-btn" type="button" data-action="cancel-task-edit">${editingTaskId ? 'Annuler' : 'Effacer'}</button> <button class="primary-btn" type="submit">${editingTaskId ? 'Enregistrer les modifications' : 'Ajouter la tâche'}</button></div></div>
+      </section>
+    </form>`;
+}
+async function renderEntretien() {
+  const host = document.querySelector('#page-body');
+  if (!host) return;
+  host.innerHTML = '<section class="panel loading-panel">Chargement des tâches…</section>';
+  editingTaskId = null;
+  try {
+    const householdId = currentSession.householdId;
+    if (!householdId) throw new Error('Aucun foyer actif dans votre session. Reconnectez-vous.');
+    const [taskSnapshot, roomSnapshot] = await Promise.all([
+      getDocs(collection(db,'households',householdId,'tasks')),
+      getDocs(collection(db,'households',householdId,'rooms'))
+    ]);
+    if (!document.querySelector('#page-body')) return;
+    equipmentRooms = roomSnapshot.docs.map(item => ({id:item.id,...item.data()})).sort((a,b) => String(a.name || '').localeCompare(String(b.name || ''),'fr'));
+    taskCache = taskSnapshot.docs.map(item => ({id:item.id,...item.data()})).sort((a,b) => {
+      if (!a.nextDue) return 1;
+      if (!b.nextDue) return -1;
+      return String(a.nextDue).localeCompare(String(b.nextDue));
+    });
+    const roomName = id => equipmentRooms.find(room => room.id === id)?.name || '';
+    const counts = {todo:taskCache.filter(t=>t.status!=='done').length, late:taskCache.filter(t=>t.status!=='done' && t.nextDue && t.nextDue < new Date().toISOString().slice(0,10)).length};
+    host.innerHTML = `
+      <section class="task-summary"><div><strong>${taskCache.length}</strong><span>${taskCache.length > 1 ? 'tâches planifiées' : 'tâche planifiée'}</span></div><div><strong>${counts.todo}</strong><span>à réaliser</span></div><div><strong>${counts.late}</strong><span>en retard</span></div></section>
+      ${taskForm()}
+      <section class="task-list-section"><div class="panel-heading"><div><p class="eyebrow">SUIVI DU LOGEMENT</p><h3>Vos tâches d’entretien</h3></div><span class="soft-tag">${taskCache.length} tâche(s)</span></div>
+      ${taskCache.length ? `<div class="task-grid">${taskCache.map(task => `
+        <article class="task-card ${task.status === 'done' ? 'is-done' : ''}">
+          <div class="task-card-main"><div class="task-title-row"><h4>${escapeHtml(task.title || 'Tâche sans titre')}</h4><span class="task-status status-${escapeHtml(task.status || 'todo')}">${task.status === 'done' ? 'Terminée' : task.status === 'in_progress' ? 'En cours' : 'À faire'}</span></div>
+          <p>${escapeHtml(taskCategoryLabel(task.category))} · ${escapeHtml(taskFrequencyLabel(task.frequency))}${roomName(task.roomId) ? ' · '+escapeHtml(roomName(task.roomId)) : ''}</p>
+          <div class="task-meta"><span>Prochaine échéance : ${taskDate(task.nextDue)}</span>${task.lastDone ? `<span>Dernière réalisation : ${taskDate(task.lastDone)}</span>` : ''}<span>Priorité : ${task.priority === 'high' ? 'Haute' : task.priority === 'low' ? 'Basse' : 'Normale'}</span></div>
+          ${task.notes ? `<p class="task-notes">${escapeHtml(task.notes)}</p>` : ''}
+          ${Array.isArray(task.history) && task.history.length ? `<details class="task-history"><summary>Historique (${task.history.length})</summary><ul>${task.history.slice().reverse().map(entry=>`<li>${taskDate(entry.date)}${entry.note ? ' — '+escapeHtml(entry.note) : ''}</li>`).join('')}</ul></details>` : ''}
+          </div><div class="task-card-actions"><button class="secondary-btn" type="button" data-action="complete-task" data-task-id="${escapeHtml(task.id)}">Marquer réalisée</button><button class="secondary-btn" type="button" data-action="edit-task" data-task-id="${escapeHtml(task.id)}">Modifier</button><button class="danger-btn" type="button" data-action="delete-task" data-task-id="${escapeHtml(task.id)}">Supprimer</button></div>
+        </article>`).join('')}</div>` : '<div class="empty-tasks"><div class="empty-illustration">✓</div><h4>Aucune tâche planifiée</h4><p>Ajoutez votre première tâche d’entretien à l’aide du formulaire ci-dessus.</p></div>'}
+      </section>`;
+    host.querySelector('#task-form').addEventListener('submit',saveTask);
+  } catch(error) {
+    host.innerHTML = `<section class="panel error-panel"><h3>Impossible de charger les tâches</h3><p>${escapeHtml(error.message)}</p><button class="secondary-btn" data-action="retry-tasks">Réessayer</button></section>`;
+  }
+}
+async function saveTask(event) {
+  event.preventDefault();
+  const form=event.currentTarget, button=form.querySelector('button[type="submit"]'), message=form.querySelector('#task-save-message');
+  const raw=Object.fromEntries(new FormData(form).entries());
+  raw.title=(raw.title||'').trim(); raw.notes=(raw.notes||'').trim();
+  if(!raw.title){message.textContent='L’intitulé de la tâche est obligatoire.';message.className='save-message error';form.elements.title.focus();return;}
+  button.disabled=true;button.textContent='Enregistrement…';message.textContent='Enregistrement dans votre foyer…';message.className='save-message';
+  try {
+    const ref=collection(db,'households',currentSession.householdId,'tasks');
+    const previous=editingTaskId ? taskCache.find(t=>t.id===editingTaskId) : null;
+    const payload={...raw,history:Array.isArray(previous?.history)?previous.history:[],updatedAt:serverTimestamp(),updatedBy:currentSession.user?.uid||null};
+    if(editingTaskId) await updateDoc(doc(ref,editingTaskId),payload);
+    else await addDoc(ref,{...payload,createdAt:serverTimestamp(),createdBy:currentSession.user?.uid||null});
+    editingTaskId=null; await renderEntretien();
+  } catch(error) {
+    message.textContent=`Enregistrement impossible : ${error.message}`;message.className='save-message error';button.disabled=false;button.textContent=editingTaskId?'Enregistrer les modifications':'Ajouter la tâche';
+  }
+}
+function editTask(id) {
+  const task=taskCache.find(item=>item.id===id); if(!task)return;
+  editingTaskId=id; const host=document.querySelector('#page-body'), formHost=host?.querySelector('#task-form'); if(!formHost)return;
+  formHost.outerHTML=taskForm(task);host.querySelector('#task-form').addEventListener('submit',saveTask);
+  host.querySelector('#task-form').scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function completeTask(id) {
+  const task=taskCache.find(item=>item.id===id); if(!task)return;
+  const today=new Date().toISOString().slice(0,10);
+  const history=Array.isArray(task.history)?task.history.slice():[];
+  history.push({date:today,note:'Réalisation enregistrée'});
+  const nextDue=taskNextDate(today,task.frequency);
+  try {
+    await updateDoc(doc(db,'households',currentSession.householdId,'tasks',id),{lastDone:today,nextDue,status:task.frequency==='once'?'done':'todo',history,updatedAt:serverTimestamp(),updatedBy:currentSession.user?.uid||null});
+    await renderEntretien();
+  } catch(error) { alert(`Impossible d’enregistrer la réalisation : ${error.message}`); }
+}
+async function deleteTask(id) {
+  const task=taskCache.find(item=>item.id===id);
+  if(!task || !confirm(`Supprimer la tâche « ${task.title} » ? Cette action est définitive.`))return;
+  try { await deleteDoc(doc(db,'households',currentSession.householdId,'tasks',id)); await renderEntretien(); }
+  catch(error) { alert(`Suppression impossible : ${error.message}`); }
+}
+
 async function saveLogement(event) {
   event.preventDefault();
   const form = event.currentTarget;
@@ -437,7 +562,7 @@ async function saveLogement(event) {
 }
 function pageContent() {
   if (active === 'dashboard') return dashboard();
-  if (active === 'logement' || active === 'pieces' || active === 'equipements') return '';
+  if (active === 'logement' || active === 'pieces' || active === 'equipements' || active === 'entretien') return '';
   const [title, description] = titles[active];
   const module = modules.find(m => m.id === active);
   return `<section class="module-intro"><div class="module-symbol">${module.icon}</div><div><p class="eyebrow">MODULE HOME MANAGER</p><h2>${title}</h2><p class="muted">${description}</p></div></section><section class="panel module-placeholder"><div class="empty-illustration">${module.icon}</div><h3>Votre espace ${title.toLowerCase()}</h3><p>Ce module sera développé dans une prochaine étape. Sa structure est déjà intégrée à Home Manager.</p><button class="secondary-btn" data-page="dashboard">Retour au tableau de bord</button></section>`;
@@ -464,6 +589,7 @@ export function renderApp(session) {
   if (active === 'logement') renderLogement();
   if (active === 'pieces') renderPieces();
   if (active === 'equipements') renderEquipements();
+  if (active === 'entretien') renderEntretien();
 }
 document.addEventListener('click', event => {
   const page = event.target.closest('[data-page]');
@@ -484,8 +610,18 @@ document.addEventListener('click', event => {
     if (action.dataset.action === 'retry-home') renderLogement();
     if (action.dataset.action === 'retry-rooms') renderPieces();
     if (action.dataset.action === 'retry-equipment') renderEquipements();
+    if (action.dataset.action === 'retry-tasks') renderEntretien();
+    if (action.dataset.action === 'edit-task') editTask(action.dataset.taskId);
+    if (action.dataset.action === 'delete-task') deleteTask(action.dataset.taskId);
+    if (action.dataset.action === 'complete-task') completeTask(action.dataset.taskId);
     if (action.dataset.action === 'edit-equipment') editEquipment(action.dataset.equipmentId);
     if (action.dataset.action === 'delete-equipment') deleteEquipment(action.dataset.equipmentId);
+    if (action.dataset.action === 'cancel-task-edit') {
+      editingTaskId = null;
+      const host = document.querySelector('#page-body');
+      const form = host?.querySelector('#task-form');
+      if (form) { form.outerHTML = taskForm(); host.querySelector('#task-form').addEventListener('submit', saveTask); }
+    }
     if (action.dataset.action === 'cancel-equipment-edit') {
       editingEquipmentId = null;
       const host = document.querySelector('#page-body');
