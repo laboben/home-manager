@@ -1,10 +1,9 @@
-const CACHE_NAME = 'home-manager-pwa-v6';
+const CACHE_NAME = 'home-manager-pwa-v7';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icons/home-manager.svg'
 ];
 
 self.addEventListener('install', event => {
@@ -44,8 +43,7 @@ self.addEventListener('fetch', event => {
 
   const isStaticAsset = url.pathname.includes('/assets/') ||
     url.pathname.endsWith('/manifest.webmanifest') ||
-    url.pathname.endsWith('/icon-192.png') ||
-    url.pathname.endsWith('/icon-512.png');
+    url.pathname.endsWith('/home-manager.svg');
 
   if (isStaticAsset) {
     event.respondWith(
