@@ -97,6 +97,15 @@ function dashboardMarkup(data) {
       ${card('Tâches en attente',data.tasks.filter(x=>x.status!=='done').length,overdue ? `${overdue} en retard` : 'Aucun retard','✓','entretien')}
       ${card('Dépenses du mois',euro(expensesMonth),`${euro(spend12)} sur 12 mois`,'€','budget')}
     </section>
+    <section class="dashboard-quick-actions panel" aria-label="Actions rapides">
+      <div class="panel-heading"><div><p class="eyebrow">ACCÈS DIRECT</p><h3>Actions rapides</h3></div></div>
+      <div class="quick-action-grid">
+        <button type="button" class="quick-action-card" data-page="budget"><span class="quick-action-icon">€</span><span><b>Ajouter une dépense</b><small>Enregistrer un paiement</small></span><span class="quick-action-arrow">›</span></button>
+        <button type="button" class="quick-action-card" data-page="entretien"><span class="quick-action-icon">✓</span><span><b>Créer une tâche</b><small>Planifier un entretien</small></span><span class="quick-action-arrow">›</span></button>
+        <button type="button" class="quick-action-card" data-page="equipements"><span class="quick-action-icon">⌘</span><span><b>Ajouter un équipement</b><small>Compléter l’inventaire</small></span><span class="quick-action-arrow">›</span></button>
+        <button type="button" class="quick-action-card" data-page="documents"><span class="quick-action-icon">▧</span><span><b>Ajouter un document</b><small>Référencer un justificatif</small></span><span class="quick-action-arrow">›</span></button>
+      </div>
+    </section>
     <section class="dashboard-columns">
       <article class="panel insight-panel"><div class="panel-heading"><div><p class="eyebrow">VOTRE LOGEMENT</p><h3>${esc(data.profile.name || 'Mon logement')}</h3></div><button class="text-link" data-page="logement">Modifier →</button></div><div class="home-facts"><span>${esc(data.profile.propertyType==='apartment'?'Appartement':data.profile.propertyType==='house'?'Maison':'Logement')}</span><span>${esc(area)}</span><span>${esc(data.profile.energyClass ? 'DPE '+data.profile.energyClass : 'DPE non renseigné')}</span></div><p class="muted">${esc(address || 'Ajoutez votre adresse dans la fiche logement.')}</p><div class="panel-footnote">${data.rooms.length} pièce(s) · ${data.equipment.length} équipement(s) · ${activeProjects} projet(s) actif(s)</div></article>
       <article class="panel insight-panel"><div class="panel-heading"><div><p class="eyebrow">À SURVEILLER</p><h3>Prochaines échéances</h3></div><button class="text-link" data-page="entretien">Voir tout →</button></div>
