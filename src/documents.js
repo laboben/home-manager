@@ -14,6 +14,7 @@ const categories = [
 ];
 
 let documentsCache = [];
+let equipmentOptions = [];
 let editingDocumentId = null;
 
 function escapeHtml(value = '') {
@@ -43,6 +44,7 @@ function documentForm(item = {}) {
           <label class="form-field"><span>Catégorie</span><select name="category">${categories.map(([key,label]) => `<option value="${key}" ${(item.category || 'other') === key ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
           <label class="form-field"><span>Date du document</span><input name="documentDate" type="date" value="${escapeHtml(item.documentDate || '')}"></label>
           <label class="form-field"><span>Date d’expiration / échéance</span><input name="expiryDate" type="date" value="${escapeHtml(item.expiryDate || '')}"></label>
+          <label class="form-field"><span>Équipement associé</span><select name="equipmentId"><option value="">Aucun équipement associé</option>${equipmentOptions.map(equipment=>`<option value="${escapeHtml(equipment.id)}" ${item.equipmentId===equipment.id?'selected':''}>${escapeHtml(equipment.name||'Équipement sans nom')}</option>`).join('')}</select></label>
         </div>
         <label class="form-field full-field"><span>Notes et référence</span><textarea name="notes" rows="3" maxlength="1500" placeholder="Numéro de contrat, organisme, emplacement du document papier…">${escapeHtml(item.notes || '')}</textarea></label>
         <div class="document-form-actions">
@@ -62,7 +64,7 @@ function documentCard(item) {
         <div class="document-card-heading"><div><span class="document-category">${escapeHtml(categoryLabel(item.category))}</span><h4>${escapeHtml(item.title || 'Document sans titre')}</h4></div>
           ${item.expiryDate ? `<span class="document-expiry ${expired ? 'is-expired' : ''}">${expired ? 'Expiré' : 'Échéance'} : ${dateLabel(item.expiryDate)}</span>` : ''}
         </div>
-        <div class="document-meta"><span>Document : ${dateLabel(item.documentDate)}</span></div>
+        <div class="document-meta"><span>Document : ${dateLabel(item.documentDate)}</span>${item.equipmentId && equipmentOptions.find(equipment=>equipment.id===item.equipmentId) ? `<span>Équipement : ${escapeHtml(equipmentOptions.find(equipment=>equipment.id===item.equipmentId).name)}</span>` : ''}</div>
         ${item.notes ? `<details class="mobile-card-details"><summary>Voir les notes et références</summary><p class="document-notes">${escapeHtml(item.notes)}</p></details>` : ''}
       </div>
       <div class="document-card-actions">
@@ -79,8 +81,13 @@ export async function renderDocuments(session) {
   editingDocumentId = null;
   try {
     if (!session?.householdId) throw new Error('Aucun foyer actif dans votre session. Reconnectez-vous.');
-    const snapshot = await getDocs(collection(db, 'households', session.householdId, 'documents'));
+    const [snapshot, equipmentSnapshot] = await Promise.all([
+      getDocs(collection(db, 'households', session.householdId, 'documents')),
+      getDocs(collection(db, 'households', session.householdId, 'equipment'))
+    ]);
     if (!document.querySelector('#page-body')) return;
+    equipmentOptions = equipmentSnapshot.docs.map(item => ({id:item.id, ...item.data()}))
+      .sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'fr'));
     documentsCache = snapshot.docs.map(item => ({id:item.id, ...item.data()}))
       .sort((a,b) => String(b.documentDate || '').localeCompare(String(a.documentDate || '')) || String(a.title || '').localeCompare(String(b.title || ''), 'fr'));
     const upcoming = documentsCache.filter(item => item.expiryDate && item.expiryDate >= new Date().toISOString().slice(0,10)).length;
