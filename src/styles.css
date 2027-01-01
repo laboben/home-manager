@@ -883,3 +883,8 @@ p,small,strong,span,h1,h2,h3,h4,label{overflow-wrap:anywhere}
 .settings-collapsible-content{padding-top:12px}
 .dashboard-settings-card{padding:16px 18px}
 @media(max-width:700px){.dashboard-settings-card{padding:13px 14px}.settings-collapsible-summary{gap:9px;min-height:48px}}
+
+/* Cartes de paramètres repliables sur tous les écrans */
+.settings-collapsible-card{padding:16px 18px}
+.settings-collapsible-card .settings-collapsible-content{padding-top:14px}
+@media(max-width:700px){.settings-collapsible-card{padding:13px 14px}}
