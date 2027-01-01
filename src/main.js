@@ -1,4 +1,10 @@
 import './styles.css';
-import { renderApp } from './app.js';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth, firebaseConfigured } from './firebase.js';
+import { renderAuth } from './auth.js';
 
-renderApp();
+if (!firebaseConfigured) {
+  renderAuth(null);
+} else {
+  onAuthStateChanged(auth, user => renderAuth(user));
+}
