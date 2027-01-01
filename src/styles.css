@@ -947,3 +947,18 @@ p,small,strong,span,h1,h2,h3,h4,label{overflow-wrap:anywhere}
 .dashboard-actions-empty b{font-size:12px}
 .dashboard-actions-empty small{font-size:11px;color:var(--muted);line-height:1.4}
 @media(max-width:520px){.dashboard-action-row{padding:10px;gap:8px}.dashboard-action-copy b{font-size:11px}.dashboard-action-copy small{font-size:10px}}
+
+
+/* Historique compact des activités du foyer */
+.dashboard-activity-panel{margin:0 0 18px;padding:17px 19px}
+.dashboard-activity-list{display:grid;gap:3px}
+.dashboard-activity-row{display:flex;align-items:center;gap:10px;width:100%;min-width:0;padding:10px 8px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--text);text-align:left;cursor:pointer}
+.dashboard-activity-row:last-child{border-bottom:0}
+.dashboard-activity-row:hover{background:var(--surface-2);border-radius:9px}
+.dashboard-activity-icon{display:grid;place-items:center;flex:0 0 31px;width:31px;height:31px;border-radius:9px;background:var(--surface-2);color:var(--accent-strong);font-size:15px;font-weight:700}
+.dashboard-activity-copy{display:grid;gap:3px;flex:1;min-width:0}
+.dashboard-activity-copy b{font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.dashboard-activity-copy small{font-size:10px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
+.dashboard-activity-row time{flex:0 0 auto;color:var(--muted);font-size:10px;white-space:nowrap}
+.dashboard-activity-empty{margin:0;padding:12px 0}
+@media(max-width:520px){.dashboard-activity-panel{padding:14px}.dashboard-activity-row{gap:8px;padding:9px 5px}.dashboard-activity-icon{flex-basis:28px;width:28px;height:28px}.dashboard-activity-copy b{font-size:11px}.dashboard-activity-copy small{font-size:9px}.dashboard-activity-row time{font-size:9px}}
