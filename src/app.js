@@ -454,15 +454,17 @@ async function renderEquipements() {
   try {
     const householdId = currentSession.householdId;
     if (!householdId) throw new Error('Aucun foyer actif dans votre session. Reconnectez-vous.');
-    const [equipmentSnapshot, roomSnapshot, taskSnapshot] = await Promise.all([
+    const [equipmentSnapshot, roomSnapshot, taskSnapshot, documentSnapshot] = await Promise.all([
       getDocs(collection(db, 'households', householdId, 'equipment')),
       getDocs(collection(db, 'households', householdId, 'rooms')),
-      getDocs(collection(db, 'households', householdId, 'tasks'))
+      getDocs(collection(db, 'households', householdId, 'tasks')),
+      getDocs(collection(db, 'households', householdId, 'documents'))
     ]);
     if (!document.querySelector('#page-body')) return;
     equipmentRooms = roomSnapshot.docs.map(item => ({id:item.id, ...item.data()})).sort((x,y) => String(x.name || '').localeCompare(String(y.name || ''), 'fr'));
     equipmentCache = equipmentSnapshot.docs.map(item => ({id:item.id, ...item.data()})).sort((x,y) => String(x.name || '').localeCompare(String(y.name || ''), 'fr'));
     taskCache = taskSnapshot.docs.map(item => ({id:item.id, ...item.data()}));
+    const linkedDocuments = documentSnapshot.docs.map(item => ({id:item.id, ...item.data()}));
     const roomName = id => equipmentRooms.find(room => room.id === id)?.name || '';
     host.innerHTML = `
       <section class="equipment-summary"><div><strong>${equipmentCache.length}</strong><span>${equipmentCache.length > 1 ? 'équipements enregistrés' : 'équipement enregistré'}</span></div><p class="muted">L’inventaire est partagé avec les membres de votre foyer.</p></section>
@@ -473,7 +475,7 @@ async function renderEquipements() {
           <div class="equipment-card-icon">⌘</div><div class="equipment-card-main"><h4>${escapeHtml(item.name || 'Équipement sans nom')}</h4><p>${escapeHtml(equipmentCategoryLabel(item.category))}</p>
           <div class="equipment-meta">${roomName(item.roomId) ? `<span>⌂ ${escapeHtml(roomName(item.roomId))}</span>` : ''}${item.brand ? `<span>${escapeHtml(item.brand)}${item.model ? ' · ' + escapeHtml(item.model) : ''}</span>` : item.model ? `<span>${escapeHtml(item.model)}</span>` : ''}${item.purchaseDate ? `<span>Achat : ${escapeHtml(item.purchaseDate)}</span>` : ''}${item.warrantyEnd ? `<span>Garantie : ${escapeHtml(item.warrantyEnd)}</span>` : ''}</div>
           ${item.serialNumber || item.notes ? `<details class="mobile-card-details"><summary>Voir les détails complémentaires</summary>${item.serialNumber ? `<p class="equipment-detail">N° de série : ${escapeHtml(item.serialNumber)}</p>` : ''}${item.notes ? `<p class="equipment-notes">${escapeHtml(item.notes)}</p>` : ''}</details>` : ''}
-          ${(() => { const linked=taskCache.filter(task=>task.equipmentId===item.id); return `<details class="task-history equipment-maintenance-history"><summary>Entretien associé (${linked.length})</summary>${linked.length ? `<ul>${linked.map(task=>`<li><button type="button" class="link-button" data-overview-result data-page="entretien" data-overview-id="${escapeHtml(task.id)}">${escapeHtml(task.title||'Tâche sans titre')} · ${task.status==='done'?'Terminée':task.status==='in_progress'?'En cours':'À faire'}${task.nextDue?' · échéance '+escapeHtml(task.nextDue):''}</button></li>`).join('')}</ul>` : '<p class="muted">Aucune tâche d’entretien associée à cet équipement.</p>'}</details>`; })()}</div>
+          ${(() => { const linked=taskCache.filter(task=>task.equipmentId===item.id); return `<details class="task-history equipment-maintenance-history"><summary>Entretien associé (${linked.length})</summary>${linked.length ? `<ul>${linked.map(task=>`<li><button type="button" class="link-button" data-overview-result data-page="entretien" data-overview-id="${escapeHtml(task.id)}">${escapeHtml(task.title||'Tâche sans titre')} · ${task.status==='done'?'Terminée':task.status==='in_progress'?'En cours':'À faire'}${task.nextDue?' · échéance '+escapeHtml(task.nextDue):''}</button></li>`).join('')}</ul>` : '<p class="muted">Aucune tâche d’entretien associée à cet équipement.</p>'}</details>`; })()}${(() => { const linked=linkedDocuments.filter(document=>document.equipmentId===item.id); return '<details class="task-history equipment-maintenance-history"><summary>Documents associés ('+linked.length+')</summary>'+(linked.length?'<ul>'+linked.map(document=>'<li><button type="button" class="link-button" data-overview-result data-page="documents" data-overview-id="'+escapeHtml(document.id)+'">'+escapeHtml(document.title||'Document sans titre')+'</button></li>').join('')+'</ul>':'<p class="muted">Aucun document associé à cet équipement.</p>')+'</details>'; })()}</div>
           <div class="equipment-card-actions"><button class="secondary-btn" type="button" data-action="edit-equipment" data-equipment-id="${escapeHtml(item.id)}">Modifier</button><button class="danger-btn" type="button" data-action="delete-equipment" data-equipment-id="${escapeHtml(item.id)}">Supprimer</button></div>
         </article>`).join('')}</div>` : '<div class="empty-equipment"><div class="empty-illustration">⌘</div><h4>Aucun équipement pour le moment</h4><p>Ajoutez vos appareils et installations à l’aide du formulaire ci-dessus.</p></div>'}
       </section>`;
@@ -535,11 +537,17 @@ async function deleteEquipment(id) {
   const item = equipmentCache.find(entry => entry.id === id);
   if (!item) return;
   const linkedTasks=taskCache.filter(task=>task.equipmentId===id);
-  const warning=linkedTasks.length?` ${linkedTasks.length} tâche(s) d’entretien associée(s) seront conservées mais détachées de cet équipement.`:'';
+  const linkedDocumentsSnapshot=await getDocs(collection(db,'households',currentSession.householdId,'documents'));
+  const linkedDocuments=linkedDocumentsSnapshot.docs.filter(snapshot=>snapshot.data().equipmentId===id);
+  const warningParts=[];
+  if(linkedTasks.length)warningParts.push(`${linkedTasks.length} tâche(s) d’entretien`);
+  if(linkedDocuments.length)warningParts.push(`${linkedDocuments.length} document(s)`);
+  const warning=warningParts.length?` ${warningParts.join(' et ')} seront conservés mais détachés de cet équipement.`:'';
   if (!confirm(`Supprimer l’équipement « ${item.name} » ? Cette action est définitive.${warning}`)) return;
   try {
     const batch=writeBatch(db);
     linkedTasks.forEach(task=>batch.update(doc(db,'households',currentSession.householdId,'tasks',task.id),{equipmentId:'',updatedAt:serverTimestamp()}));
+    linkedDocuments.forEach(snapshot=>batch.update(snapshot.ref,{equipmentId:'',updatedAt:serverTimestamp()}));
     batch.delete(doc(db, 'households', currentSession.householdId, 'equipment', id));
     await batch.commit();
     await renderEquipements();
