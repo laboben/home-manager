@@ -185,6 +185,11 @@ function statisticsMarkup(data,period) {
   const docsSoon=expiryItems(data.documents,'expiryDate',60).length;
   const taskHistory=tasks.reduce((s,x)=>s+(Array.isArray(x.history)?x.history.filter(h=>inPeriod(h.date,start)).length:0),0);
   const monthlyMax=Math.max(1,...monthly.map(x=>x.amount));
+  const currentYear = new Date().getFullYear();
+  const elapsedMonths = new Date().getMonth()+1;
+  const currentYearSpend = yearTotal(data.expenses,currentYear);
+  const annualForecast = elapsedMonths >= 3 ? currentYearSpend / elapsedMonths * 12 : null;
+  const upcomingCount = tasks.filter(x=>x.status!=='done' && x.nextDue && daysFromToday(x.nextDue)!==null && daysFromToday(x.nextDue)>=0 && daysFromToday(x.nextDue)<=30).length;
   const reportPeriod = period==='year'?'Année en cours':period==='all'?'Depuis le début':'12 derniers mois';
   const reportDate = new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'long',year:'numeric'}).format(new Date());
   return `
@@ -200,6 +205,7 @@ function statisticsMarkup(data,period) {
       <article class="stats-kpi"><span>Tâches réalisées</span><strong>${taskRate} %</strong><small>${completed} terminée(s) sur ${taskTotal}</small></article>
       <article class="stats-kpi"><span>Retards d’entretien</span><strong>${overdue}</strong><small>À faire ou en cours</small></article>
       <article class="stats-kpi"><span>Valeur d’achat inventaire</span><strong>${euro(equipmentValue)}</strong><small>${equipment.length} équipement(s) renseigné(s)</small></article>
+      <article class="stats-kpi"><span>Projection annuelle</span><strong>${annualForecast===null?'—':euro(annualForecast)}</strong><small>${annualForecast===null?'Disponible après 3 mois de données':`Estimation sur ${elapsedMonths} mois écoulés`}</small></article>
     </section>
     <section class="stats-chart-grid">
       <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">DÉTAIL MENSUEL</p><h3>Dépenses par mois et catégorie</h3></div></div>${monthlyCategoryMarkup(data.expenses.filter(x=>inPeriod(x.date,periodStart('year'))))}</article>
@@ -208,7 +214,7 @@ function statisticsMarkup(data,period) {
     </section>
     <section class="stats-chart-grid">
       <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">ENTRETIEN</p><h3>État des tâches</h3></div><button class="text-link" data-page="entretien">Gérer →</button></div>
-        <div class="stats-split"><div><strong>${completed}</strong><span>Terminées</span></div><div><strong>${tasks.filter(x=>x.status==='in_progress').length}</strong><span>En cours</span></div><div><strong>${tasks.filter(x=>x.status!=='done'&&x.status!=='in_progress').length}</strong><span>À faire</span></div></div><p class="stats-explain">${taskHistory} réalisation(s) historisée(s) sur la période · ${overdue} retard(s) actuellement.</p>
+        <div class="stats-split"><div><strong>${completed}</strong><span>Terminées</span></div><div><strong>${tasks.filter(x=>x.status==='in_progress').length}</strong><span>En cours</span></div><div><strong>${tasks.filter(x=>x.status!=='done'&&x.status!=='in_progress').length}</strong><span>À faire</span></div></div><p class="stats-explain">${taskHistory} réalisation(s) historisée(s) sur la période · ${overdue} retard(s) actuellement · ${upcomingCount} échéance(s) dans les 30 jours.</p>
         ${costliestTasks.length?barRows(costliestTasks.map(x=>({label:x.title||'Tâche',amount:Array.isArray(x.history)?x.history.length:0})),'amount','label',v=>`${v} fois`,5):'<p class="chart-empty">Aucune tâche enregistrée.</p>'}
       </article>
       <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">TRAVAUX</p><h3>Budget des projets</h3></div><button class="text-link" data-page="travaux">Voir les projets →</button></div>
