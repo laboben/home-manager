@@ -849,3 +849,15 @@ p,small,strong,span,h1,h2,h3,h4,label{overflow-wrap:anywhere}
 .settings-preference-field{display:block;max-width:420px;margin-top:18px}
 .settings-preference-field select{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--text);font:inherit}
 .settings-preference-note{margin:12px 0 0;color:var(--muted);font-size:11px;line-height:1.55}
+
+/* Préférences partagées du centre de notifications */
+.notification-preferences-form{margin-top:16px}
+.settings-check-row{display:flex;align-items:flex-start;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.settings-check-row input{width:18px;height:18px;flex:0 0 18px;margin:2px 0 0;accent-color:var(--primary)}
+.settings-check-row span{display:grid;gap:4px;min-width:0}
+.settings-check-row strong{font-size:13px;color:var(--text)}
+.settings-check-row small{font-size:11px;line-height:1.45;color:var(--muted)}
+.settings-preference-options{margin-top:8px}
+.settings-save-preferences{margin-top:18px;min-height:44px}
+.settings-save-preferences:disabled{opacity:.6}
+@media(max-width:700px){.settings-save-preferences{width:100%}.settings-check-row{padding:12px 0}}
