@@ -2,6 +2,7 @@ import { addDoc, collection, deleteDoc, doc, getDocs, serverTimestamp, updateDoc
 import { db } from './firebase.js';
 
 let membersCache = [];
+let activeSession = null;
 
 function escapeHtml(value = '') {
   return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -26,6 +27,7 @@ function memberCard(member, session) {
   </article>`;
 }
 export async function renderHousehold(session) {
+  activeSession = session;
   const host = document.querySelector('#page-body');
   if (!host) return;
   host.innerHTML = '<section class="panel loading-panel">Chargement des membres du foyer…</section>';
@@ -88,7 +90,7 @@ document.addEventListener('submit', async event => {
   if (event.target?.id !== 'member-invite-form') return;
   event.preventDefault();
   const form = event.target;
-  const session = window.__homeManagerSession;
+  const session = activeSession;
   if (!session?.householdId || session.role !== 'admin') return;
   const data = new FormData(form);
   const email = String(data.get('email') || '').trim().toLowerCase();
