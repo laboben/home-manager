@@ -3,20 +3,19 @@ import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 
+// Firebase Web configuration is public application metadata.
+// Protect data with Firestore/Storage rules and restrict API key usage in Google Cloud.
 const config = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID
+  apiKey: 'AIzaSyD3xgh-k02ju3tE4eIbHxF11DHYBC5mLfI',
+  authDomain: 'home-manager-19d03.firebaseapp.com',
+  projectId: 'home-manager-19d03',
+  storageBucket: 'home-manager-19d03.firebasestorage.app',
+  messagingSenderId: '217602382565',
+  appId: '1:217602382565:web:b407f119f30f3cecc5d20c'
 };
 
-export const firebaseConfigured = Boolean(config.apiKey && config.projectId && config.appId);
-export const firebaseApp = firebaseConfigured
-  ? (getApps()[0] ?? initializeApp(config))
-  : null;
-
-export const auth = firebaseApp ? getAuth(firebaseApp) : null;
-export const db = firebaseApp ? getFirestore(firebaseApp) : null;
-export const storage = firebaseApp ? getStorage(firebaseApp) : null;
+export const firebaseConfigured = true;
+export const firebaseApp = getApps()[0] ?? initializeApp(config);
+export const auth = getAuth(firebaseApp);
+export const db = getFirestore(firebaseApp);
+export const storage = getStorage(firebaseApp);
