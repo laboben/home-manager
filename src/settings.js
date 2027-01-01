@@ -5,7 +5,11 @@ const collections = ['rooms', 'equipment', 'tasks', 'expenses', 'projects', 'doc
 const restorableCollections = ['rooms', 'equipment', 'tasks', 'expenses', 'projects', 'documents', 'journal', 'settings'];
 let pendingRestore = null;
 
-function escapeHtml(value = '') { return String(value).replace(/[&<>\"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[char])); }\n\nfunction serializable(value) {
+function escapeHtml(value = '') {
+  return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+}
+
+function serializable(value) {
   if (value === null || value === undefined) return value ?? null;
   if (value instanceof Date) return value.toISOString();
   if (typeof value?.toDate === 'function') return value.toDate().toISOString();
