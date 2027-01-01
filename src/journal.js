@@ -62,7 +62,7 @@ function entryCard(item) {
       <div class="journal-date"><strong>${escapeHtml(new Date(`${item.date}T12:00:00`).getDate())}</strong><span>${escapeHtml(new Intl.DateTimeFormat('fr-FR', {month:'short'}).format(new Date(`${item.date}T12:00:00`)))}</span><small>${escapeHtml(new Date(`${item.date}T12:00:00`).getFullYear())}</small></div>
       <div class="journal-card-main">
         <div class="journal-card-heading"><div><span class="journal-category">${escapeHtml(categoryLabel(item.category))}</span><h4>${escapeHtml(item.title || 'Événement sans titre')}</h4></div>${item.cost !== null && item.cost !== undefined && item.cost !== '' ? `<strong class="journal-cost">${formatAmount(item.cost)}</strong>` : ''}</div>
-        ${item.description ? `<p class="journal-description">${escapeHtml(item.description)}</p>` : ''}
+        ${item.description ? `<details class="mobile-card-details"><summary>Voir le descriptif</summary><p class="journal-description">${escapeHtml(item.description)}</p></details>` : ''}
         <div class="journal-card-actions"><button class="secondary-btn" type="button" data-action="edit-journal-entry" data-entry-id="${escapeHtml(item.id)}">Modifier</button><button class="danger-btn" type="button" data-action="delete-journal-entry" data-entry-id="${escapeHtml(item.id)}">Supprimer</button></div>
       </div>
     </article>`;
