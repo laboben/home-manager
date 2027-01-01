@@ -234,7 +234,7 @@ export async function saveNotificationPreferences(form, session = {}) {
   const button = form.querySelector('button[type="submit"]');
   if (button) { button.disabled = true; button.textContent = 'Enregistrement…'; }
   try {
-    await setDoc(doc(db, session.householdId ? 'households' : '', session.householdId, 'settings', 'notificationPreferences'), {
+    await setDoc(doc(db, 'households', session.householdId, 'settings', 'notificationPreferences'), {
       enabled: value('enabled'), tasks: value('tasks'), warranties: value('warranties'),
       documents: value('documents'), budgets: value('budgets'),
       leadDays: [7,15,30].includes(leadDays) ? leadDays : 30,
