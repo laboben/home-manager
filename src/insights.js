@@ -261,10 +261,33 @@ async function renderWithState(session, host, render) {
     host.innerHTML=`<section class="panel error-panel"><h3>Impossible de charger les indicateurs</h3><p>${esc(error.message)}</p><button class="secondary-btn" data-action="retry-insights">Réessayer</button></section>`;
   }
 }
+const dashboardSectionIds = ['metrics','quick','homeTasks','budgetProjects','deadlines','journal'];
+function applyDashboardPreferences(host,session) {
+  let prefs={};
+  try { prefs=JSON.parse(localStorage.getItem('hm-dashboard-'+String(session.user?.uid||'guest'))||'{}')||{}; } catch {}
+  const blocks={
+    metrics:host.querySelector('.insight-grid'),
+    quick:host.querySelector('.dashboard-quick-actions'),
+    homeTasks:host.querySelectorAll('.dashboard-columns')[0],
+    budgetProjects:host.querySelectorAll('.dashboard-columns')[1],
+    deadlines:host.querySelectorAll('.dashboard-columns')[2],
+    journal:host.querySelector(':scope > article.panel.insight-panel')
+  };
+  const visible=prefs.visible||{};
+  dashboardSectionIds.forEach(id=>{const el=blocks[id];if(el){el.dataset.dashboardSection=id;el.hidden=visible[id]===false;}});
+  const welcome=host.querySelector('.dashboard-welcome');
+  const order=Array.isArray(prefs.order)?prefs.order.filter(id=>dashboardSectionIds.includes(id)):[];
+  [...order,...dashboardSectionIds.filter(id=>!order.includes(id))].forEach(id=>{
+    const el=blocks[id];if(el&&welcome?.parentNode===el.parentNode)welcome.parentNode.appendChild(el);
+  });
+}
 export async function renderDashboard(session) {
   const host=document.querySelector('#page-body');
   if(!host)return;
-  await renderWithState(session,host,data=>{host.innerHTML=dashboardMarkup(data);});
+  await renderWithState(session,host,data=>{
+    host.innerHTML=dashboardMarkup(data);
+    applyDashboardPreferences(host,session);
+  });
 }
 export async function renderStatistics(session, period='12m') {
   const host=document.querySelector('#page-body');
