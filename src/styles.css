@@ -754,7 +754,7 @@ p,small,strong,span,h1,h2,h3,h4,label{overflow-wrap:anywhere}
 }
 .notification-count[hidden]{display:none}
 .notification-panel{
-  position:absolute;z-index:90;top:66px;right:16px;width:min(390px,calc(100vw - 32px));
+  position:fixed;z-index:90;top:68px;right:16px;width:min(390px,calc(100vw - 32px));
   max-height:min(70vh,560px);overflow:auto;padding:9px;
   border:1px solid var(--line);border-radius:15px;background:var(--surface);
   box-shadow:0 16px 44px rgba(0,0,0,.2)
