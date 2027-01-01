@@ -56,7 +56,7 @@ function documentForm(item = {}) {
 function documentCard(item) {
   const expired = item.expiryDate && item.expiryDate < new Date().toISOString().slice(0, 10);
   return `
-    <article class="document-card">
+    <article class="document-card" data-search-id="${escapeHtml(item.id)}">
       <div class="document-card-icon">▧</div>
       <div class="document-card-main">
         <div class="document-card-heading"><div><span class="document-category">${escapeHtml(categoryLabel(item.category))}</span><h4>${escapeHtml(item.title || 'Document sans titre')}</h4></div>
