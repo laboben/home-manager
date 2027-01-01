@@ -786,3 +786,24 @@ p,small,strong,span,h1,h2,h3,h4,label{overflow-wrap:anywhere}
   .notification-panel{position:fixed;top:68px;right:10px;width:calc(100vw - 20px);max-height:calc(100dvh - 150px)}
   .notification-item{min-height:58px}
 }
+
+
+/* Cloche de notifications discrète, alignée sur les contrôles de la barre */
+.notification-button{
+  flex:0 0 36px;width:36px;height:36px;
+  border:1px solid transparent;border-radius:10px;
+  background:transparent;color:var(--muted);font-size:0;
+  transition:background .18s ease,color .18s ease,border-color .18s ease;
+}
+.notification-button:hover,.notification-button:focus-visible{
+  border-color:var(--line);background:var(--surface-2);color:var(--text);
+}
+.notification-bell-icon{display:block;width:19px;height:19px;overflow:visible}
+.notification-count{
+  top:1px;right:1px;min-width:15px;height:15px;padding:0 3px;
+  border:2px solid var(--surface);font-size:9px;font-weight:700;
+}
+@media(max-width:700px){
+  .notification-button{flex-basis:36px;width:36px;height:36px}
+  .notification-bell-icon{width:18px;height:18px}
+}
