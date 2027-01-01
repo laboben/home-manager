@@ -8,12 +8,10 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#f8fafc",
-  "theme_color": "#111827",
+  "background_color": "#071536",
+  "theme_color": "#073baf",
   "prefer_related_applications": false,
   "icons": [
-    {"src":"./icons/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
-    {"src":"./icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
-    {"src":"./icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+    {"src":"./icons/home-manager.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
   ]
 }
