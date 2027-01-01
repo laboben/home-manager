@@ -580,7 +580,37 @@ export function renderApp(session) {
   if (active === 'documents') renderDocuments(currentSession);
   if (active === 'journal') renderJournal(currentSession);
   if (active === 'foyer') renderHousehold(currentSession);
+  observeMobileForms();
 }
+
+let mobileFormObserver = null;
+
+function enhanceMobileForms(root) {
+  const selectors = '.room-form,.equipment-form,.task-form,.expense-form,.project-form,.document-form,.journal-form';
+  root.querySelectorAll(selectors).forEach(form => {
+    if (form.querySelector('.mobile-form-details')) return;
+    const heading = form.querySelector('.form-section-heading');
+    const panel = heading?.closest('.panel');
+    if (!heading || !panel) return;
+    const details = document.createElement('details');
+    details.className = 'mobile-form-details';
+    const isEditing = /MODIFICATION|Modifier/i.test(heading.textContent || '');
+    details.open = !window.matchMedia('(max-width: 700px)').matches || isEditing;
+    panel.insertBefore(details, heading);
+    details.appendChild(heading);
+    while (details.nextSibling) details.appendChild(details.nextSibling);
+  });
+}
+
+function observeMobileForms() {
+  const host = document.querySelector('#page-body');
+  if (!host) return;
+  if (mobileFormObserver) mobileFormObserver.disconnect();
+  enhanceMobileForms(host);
+  mobileFormObserver = new MutationObserver(() => enhanceMobileForms(host));
+  mobileFormObserver.observe(host, { childList: true, subtree: true });
+}
+
 document.addEventListener('click', event => {
   const page = event.target.closest('[data-page]');
   const action = event.target.closest('[data-action]');
