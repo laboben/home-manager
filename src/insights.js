@@ -94,6 +94,26 @@ function dashboardMarkup(data) {
   const needsAttention = !hasAlert && (tasksSoon > 0 || urgentDeadlines > 0 || expiringSoon > 0 || (monthlyBudget > 0 && budgetRatio >= .8));
   const householdStatus = hasAlert ? 'À traiter' : needsAttention ? 'À surveiller' : 'Tout est en ordre';
   const householdStatusClass = hasAlert ? 'is-alert' : needsAttention ? 'is-watch' : 'is-good';
+  const actions = [];
+  data.tasks.filter(x=>x.status!=='done' && x.nextDue).forEach(x=>{
+    const delta=daysFromToday(x.nextDue);
+    if(delta!==null && delta<0) actions.push({rank:0,level:'danger',icon:'!',title:x.title||'Tâche sans titre',detail:'En retard depuis le '+dateLabel(x.nextDue),page:'entretien',id:x.id,delta});
+    else if(delta!==null && delta<=7) actions.push({rank:1,level:'warning',icon:'✓',title:x.title||'Tâche sans titre',detail:delta===0?'À réaliser aujourd’hui':'À réaliser dans '+delta+' jour(s)',page:'entretien',id:x.id,delta});
+  });
+  [...data.equipment.filter(x=>x.warrantyEnd).map(x=>({...x,deadline:x.warrantyEnd,type:'Garantie'})),...data.documents.filter(x=>x.expiryDate).map(x=>({...x,deadline:x.expiryDate,type:'Document'}))].forEach(x=>{
+    const delta=daysFromToday(x.deadline);
+    if(delta!==null && delta<0) actions.push({rank:0,level:'danger',icon:'!',title:x.name||x.title||x.type,detail:x.type+' expiré(e) le '+dateLabel(x.deadline),page:x.type==='Garantie'?'equipements':'documents',id:x.id,delta});
+    else if(delta!==null && delta<=7) actions.push({rank:1,level:'warning',icon:'⌛',title:x.name||x.title||x.type,detail:x.type+' : échéance le '+dateLabel(x.deadline),page:x.type==='Garantie'?'equipements':'documents',id:x.id,delta});
+    else if(delta!==null && delta<=30) actions.push({rank:3,level:'info',icon:'⌛',title:x.name||x.title||x.type,detail:x.type+' à échéance le '+dateLabel(x.deadline),page:x.type==='Garantie'?'equipements':'documents',id:x.id,delta});
+  });
+  if(monthlyBudget>0 && budgetRemaining<0) actions.push({rank:0,level:'danger',icon:'€',title:'Budget mensuel dépassé',detail:'Dépassement de '+euro(Math.abs(budgetRemaining)),page:'budget'});
+  else if(monthlyBudget>0 && budgetRatio>=.8) actions.push({rank:2,level:'warning',icon:'€',title:'Budget mensuel bientôt atteint',detail:Math.round(budgetRatio*100)+' % du plafond déjà utilisé',page:'budget'});
+  data.projects.filter(x=>x.status==='in_progress' && x.endDate && daysFromToday(x.endDate)<0).forEach(x=>actions.push({rank:2,level:'warning',icon:'⚒',title:x.title||'Projet en cours',detail:'Date de fin prévue dépassée depuis le '+dateLabel(x.endDate),page:'travaux',id:x.id,delta:daysFromToday(x.endDate)}));
+  actions.sort((a,b)=>a.rank-b.rank || (a.delta??0)-(b.delta??0));
+  const visibleActions=actions.slice(0,5);
+  const actionMarkup=visibleActions.length
+    ? '<div class="dashboard-action-list">'+visibleActions.map(x=>'<button type="button" class="dashboard-action-row '+x.level+'" data-overview-result data-page="'+x.page+'" '+(x.id?'data-overview-id="'+esc(x.id)+'"':'')+'><span class="dashboard-action-icon">'+x.icon+'</span><span class="dashboard-action-copy"><b>'+esc(x.title)+'</b><small>'+esc(x.detail)+'</small></span><span class="dashboard-action-arrow">›</span></button>').join('')+'</div>'+(actions.length>5?'<p class="dashboard-overview-note">+'+(actions.length-5)+' autre(s) point(s) à consulter dans les rubriques concernées.</p>':'')
+    : '<div class="dashboard-actions-empty"><span>✓</span><p><b>Aucune action urgente</b><small>Les échéances et budgets enregistrés sont sous contrôle.</small></p></div>';
   const activeProjects = data.projects.filter(x=>['planned','in_progress','paused'].includes(x.status)).length;
   const nextTasks = upcomingItems(data);
   const warranties = expiryItems(data.equipment,'warrantyEnd',60).slice(0,3);
@@ -110,12 +130,7 @@ function dashboardMarkup(data) {
         <div><p class="eyebrow">VUE D’ENSEMBLE</p><h3>État du foyer</h3></div>
         <span class="dashboard-overview-status"><i></i>${householdStatus}</span>
       </div>
-      <div class="dashboard-overview-grid">
-        <button type="button" class="dashboard-overview-item" data-page="entretien"><span class="dashboard-overview-icon">✓</span><span><b>${overdue ? overdue+' en retard' : tasksSoon ? tasksSoon+' à venir' : 'Entretien à jour'}</b><small>${overdue ? 'Tâche(s) à traiter' : 'Échéances à 7 jours'}</small></span></button>
-        <button type="button" class="dashboard-overview-item" data-page="budget"><span class="dashboard-overview-icon">€</span><span><b>${budgetRemaining === null ? 'Budget non défini' : budgetRemaining < 0 ? euro(Math.abs(budgetRemaining))+' de dépassement' : euro(budgetRemaining)+' restants'}</b><small>${budgetRemaining === null ? euro(expensesMonth)+' dépensés ce mois' : euro(expensesMonth)+' sur '+euro(monthlyBudget)}</small></span></button>
-        <button type="button" class="dashboard-overview-item" data-page="travaux"><span class="dashboard-overview-icon">⚒</span><span><b>${activeProjects} projet(s) actif(s)</b><small>À préparer ou en cours</small></span></button>
-        <button type="button" class="dashboard-overview-item" data-page="documents"><span class="dashboard-overview-icon">▧</span><span><b>${expiredWarranties+expiredDocuments ? expiredWarranties+expiredDocuments+' en retard' : expiringSoon ? expiringSoon+' à échéance' : 'Aucune alerte'}</b><small>Garanties et documents</small></span></button>
-      </div>
+      ${actionMarkup}
       ${monthlyBudget > 0 ? '<div class="dashboard-overview-budget"><span>Budget mensuel utilisé</span><b>'+Math.round(budgetRatio*100)+' %</b><div class="dashboard-overview-track"><i style="width:'+Math.min(100,Math.max(0,budgetRatio*100))+'%"></i></div></div>' : ''}
       ${hasAlert ? '<p class="dashboard-overview-note">Quelques points nécessitent votre attention.</p>' : needsAttention ? '<p class="dashboard-overview-note">Votre foyer est globalement suivi, avec quelques échéances à anticiper.</p>' : '<p class="dashboard-overview-note">Aucune urgence détectée à partir des informations enregistrées.</p>'}
     </section>
