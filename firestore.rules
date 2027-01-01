@@ -44,13 +44,23 @@ service cloud.firestore {
             && get(invitationPath(request.resource.data.householdId, request.resource.data.invitationId)).data.role in ['member','reader']
             && getAfter(memberPath(request.resource.data.householdId, userId)).data.role == get(invitationPath(request.resource.data.householdId, request.resource.data.invitationId)).data.role)
         );
-      allow update: if signedIn() && request.auth.uid == userId
+      allow update: if (
+        signedIn() && request.auth.uid == userId
         && request.resource.data.email == resource.data.email
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['householdId','invitationId'])
         && request.resource.data.invitationId is string
         && get(invitationPath(request.resource.data.householdId, request.resource.data.invitationId)).data.email == request.auth.token.email
         && get(invitationPath(request.resource.data.householdId, request.resource.data.invitationId)).data.role in ['member','reader']
-        && getAfter(memberPath(request.resource.data.householdId, userId)).data.role == get(invitationPath(request.resource.data.householdId, request.resource.data.invitationId)).data.role;
+        && getAfter(memberPath(request.resource.data.householdId, userId)).data.role == get(invitationPath(request.resource.data.householdId, request.resource.data.invitationId)).data.role
+      ) || (
+        signedIn()
+        && resource.data.householdId is string
+        && isAdmin(resource.data.householdId)
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.householdId == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['householdId','removedAt'])
+        && !existsAfter(memberPath(resource.data.householdId, userId))
+      );
       allow delete: if false;
     }
 
