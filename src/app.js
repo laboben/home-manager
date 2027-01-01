@@ -1,6 +1,7 @@
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, setDoc, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from './firebase.js';
 import { renderBudget, handleBudgetAction } from './budget.js';
+import { renderMeters, handleMeterAction } from './meters.js';
 import { renderProjects, handleProjectAction } from './projects.js';
 import { renderDocuments, handleDocumentAction } from './documents.js';
 import { renderJournal, handleJournalAction } from './journal.js';
@@ -15,6 +16,7 @@ const modules = [
   { id: 'equipements', label: 'Équipements', icon: '⌘', group: 'home' },
   { id: 'entretien', label: 'Entretien & tâches', icon: '✓', group: 'suivi' },
   { id: 'budget', label: 'Budget & dépenses', icon: '€', group: 'suivi' },
+  { id: 'compteurs', label: 'Relevés de compteurs', icon: '⌁', group: 'suivi' }, 
   { id: 'travaux', label: 'Travaux & projets', icon: '⚒', group: 'suivi' },
   { id: 'documents', label: 'Documents', icon: '▧', group: 'suivi' },
   { id: 'journal', label: 'Journal de la maison', icon: '☷', group: 'suivi' },
@@ -31,6 +33,7 @@ const titles = {
   equipements: ['Équipements', 'Inventaire, garanties et suivi de vos équipements.'],
   entretien: ['Entretien & tâches', 'Planifiez et suivez les tâches de la maison.'],
   budget: ['Budget & dépenses', 'Centralisez les dépenses liées au logement.'],
+  compteurs: ['Relevés de compteurs', 'Suivez les index et les consommations d’électricité, de gaz et d’eau.'], 
   travaux: ['Travaux & projets', 'Préparez et suivez vos projets.'],
   documents: ['Documents', 'Retrouvez vos documents importants au même endroit.'],
   journal: ['Journal de la maison', 'Gardez une trace de la vie de votre logement.'],
@@ -726,7 +729,7 @@ async function saveLogement(event) {
 }
 function pageContent() {
   if (active === 'dashboard' || active === 'statistiques' || active === 'historique') return '';
-  if (active === 'logement' || active === 'pieces' || active === 'equipements' || active === 'entretien' || active === 'budget' || active === 'travaux' || active === 'documents' || active === 'journal' || active === 'foyer' || active === 'parametres') return '';
+  if (active === 'logement' || active === 'pieces' || active === 'equipements' || active === 'entretien' || active === 'budget' || active === 'compteurs' || active === 'travaux' || active === 'documents' || active === 'journal' || active === 'foyer' || active === 'parametres') return '';
   const [title, description] = titles[active];
   const module = modules.find(m => m.id === active);
   return `<section class="module-intro"><div class="module-symbol">${module.icon}</div><div><p class="eyebrow">MODULE HOME MANAGER</p><h2>${title}</h2><p class="muted">${description}</p></div></section><section class="panel module-placeholder"><div class="empty-illustration">${module.icon}</div><h3>Votre espace ${title.toLowerCase()}</h3><p>Ce module sera développé dans une prochaine étape. Sa structure est déjà intégrée à Home Manager.</p><button class="secondary-btn" data-page="dashboard">Retour au tableau de bord</button></section>`;
@@ -767,6 +770,7 @@ export function renderApp(session) {
   if (active === 'equipements') renderEquipements();
   if (active === 'entretien') renderEntretien();
   if (active === 'budget') renderBudget(currentSession);
+  if (active === 'compteurs') renderMeters(currentSession);
   if (active === 'travaux') renderProjects(currentSession);
   if (active === 'documents') renderDocuments(currentSession);
   if (active === 'journal') renderJournal(currentSession);
@@ -895,6 +899,7 @@ document.addEventListener('click', event => {
     if (action.dataset.action === 'retry-home') renderLogement();
     if (action.dataset.action === 'retry-rooms') renderPieces();
     if (action.dataset.action === 'retry-equipment') renderEquipements();
+    if (['retry-meters','edit-meter-reading','delete-meter-reading','cancel-meter-edit'].includes(action.dataset.action)) handleMeterAction(action,currentSession);
     if (action.dataset.action === 'retry-tasks') renderEntretien();
     if (['retry-expenses','edit-expense','delete-expense','cancel-expense','pay-recurring-expense'].includes(action.dataset.action)) handleBudgetAction(action,currentSession);
     if (['retry-projects','edit-project','delete-project','cancel-project'].includes(action.dataset.action)) handleProjectAction(action,currentSession);
