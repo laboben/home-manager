@@ -383,3 +383,14 @@
 .budget-form-footer .save-message{margin:0}
 @media(max-width:760px){.monthly-budget-grid,.budget-limits-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.monthly-budget-grid,.budget-limits-grid{grid-template-columns:1fr}.budget-form-footer{align-items:stretch}.budget-form-footer button{width:100%}}
+
+
+.monthly-budget-settings{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.monthly-budget-settings>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);cursor:pointer;font-size:13px;font-weight:700}
+.monthly-budget-settings>summary::-webkit-details-marker{display:none}
+.monthly-budget-settings>summary::after{content:'＋';font-size:17px;color:var(--muted);margin-left:auto}
+.monthly-budget-settings[open]>summary{border-radius:10px 10px 0 0}
+.monthly-budget-settings[open]>summary::after{content:'−'}
+.monthly-budget-settings>summary small{font-size:11px;font-weight:400;color:var(--muted)}
+.monthly-budget-settings>form{padding:14px;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px}
+@media(max-width:480px){.monthly-budget-settings>summary{flex-wrap:wrap}.monthly-budget-settings>summary small{width:100%;padding-left:22px}}
