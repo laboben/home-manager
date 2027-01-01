@@ -461,3 +461,38 @@
 .annual-target-field input{width:100%;min-width:0}
 @media(max-width:760px){.annual-budget-months{grid-template-columns:repeat(2,minmax(0,1fr))}.annual-target-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:480px){.annual-budget-summary{grid-template-columns:1fr}.annual-budget-months{grid-template-columns:1fr}.annual-target-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.annual-budget-settings>summary{align-items:flex-start;flex-wrap:wrap}.annual-budget-settings>summary small{width:100%;padding-left:22px}}
+
+
+/* Prévisionnel annuel par catégorie */
+.annual-category-section{margin:18px 0 20px;padding-top:16px;border-top:1px solid var(--line)}
+.annual-category-title{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:12px}
+.annual-category-title h4{margin:3px 0 0;font-size:15px}
+.annual-category-totals{display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+.annual-category-totals span{font-size:10px;color:var(--muted);white-space:nowrap}
+.annual-category-totals b{display:block;color:var(--text);font-size:13px}
+.annual-category-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.annual-category-card{display:grid;gap:8px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.annual-category-heading,.annual-category-values{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.annual-category-heading strong{font-size:12px;overflow-wrap:anywhere}
+.annual-category-heading span{font-size:10px;font-weight:700;color:var(--green);text-align:right}
+.annual-category-card.is-near .annual-category-heading span{color:#b7791f}
+.annual-category-card.is-over .annual-category-heading span{color:var(--danger,#c44747)}
+.annual-category-values{flex-wrap:wrap;font-size:10px;color:var(--muted)}
+.annual-category-values b{display:block;color:var(--text);font-size:12px}
+.annual-category-card small{font-size:10px;color:var(--muted)}
+.annual-category-card.is-near .monthly-budget-track i{background:#d69a42}
+.annual-category-card.is-over .monthly-budget-track i{background:#c44747}
+.annual-category-settings{margin-top:14px}
+.annual-category-settings>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);cursor:pointer;font-size:13px;font-weight:700}
+.annual-category-settings>summary::-webkit-details-marker{display:none}
+.annual-category-settings>summary::after{content:'＋';font-size:17px;color:var(--muted);margin-left:auto}
+.annual-category-settings[open]>summary{border-radius:10px 10px 0 0}
+.annual-category-settings[open]>summary::after{content:'−'}
+.annual-category-settings>summary small{font-size:11px;font-weight:400;color:var(--muted)}
+.annual-category-settings>form{padding:14px;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px}
+.annual-category-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.annual-category-field{min-width:0}
+.annual-category-field>span{display:block;margin-bottom:6px;font-size:11px;font-weight:650;color:var(--muted)}
+.annual-category-field input{width:100%;min-width:0}
+@media(max-width:760px){.annual-category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.annual-category-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.annual-category-title{flex-direction:column}.annual-category-totals{justify-content:flex-start}.annual-category-grid,.annual-category-fields{grid-template-columns:1fr}.annual-category-settings>summary{align-items:flex-start;flex-wrap:wrap}.annual-category-settings>summary small{width:100%;padding-left:22px}}
