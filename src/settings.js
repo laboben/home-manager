@@ -32,8 +32,10 @@ export function renderSettings(session = {}) {
       <div><p class="eyebrow">PERSONNALISATION & SÉCURITÉ</p><h2>Paramètres de Home Manager</h2>
       <p class="muted">Gérez vos données et conservez une copie de votre espace familial.</p></div>
     </section>
-    <section class="panel settings-card">
-      <div class="settings-card-heading"><span class="settings-card-icon">◐</span><div><h3>Apparence de l’application</h3><p class="muted">Choisissez le thème utilisé sur cet appareil.</p></div></div>
+    <section class="panel settings-card settings-collapsible-card">
+      <details class="settings-collapsible">
+        <summary class="settings-collapsible-summary"><span class="settings-card-icon">◐</span><span class="settings-collapsible-title"><strong>Apparence de l’application</strong><small>Choisissez le thème utilisé sur cet appareil.</small></span><span class="settings-collapsible-chevron" aria-hidden="true">⌄</span></summary>
+        <div class="settings-collapsible-content">
       <label class="form-field settings-preference-field" for="app-theme-select"><span>Thème</span>
         <select id="app-theme-select" name="theme">
           <option value="system" ${(localStorage.getItem('hm-theme') || 'system') === 'system' ? 'selected' : ''}>Automatique (selon le téléphone)</option>
@@ -42,6 +44,8 @@ export function renderSettings(session = {}) {
         </select>
       </label>
       <p class="settings-preference-note">Ce réglage est enregistré uniquement sur cet appareil. Il ne modifie pas l’apparence des autres membres du foyer.</p>
+        </div>
+      </details>
     </section>
     <section class="panel settings-card dashboard-settings-card" id="dashboard-preferences-card">
       <details class="settings-collapsible">
@@ -76,8 +80,10 @@ export function renderSettings(session = {}) {
         </div>
       </details>
     </section>
-    <section class="panel settings-card" id="notification-preferences-card">
-      <div class="settings-card-heading"><span class="settings-card-icon">♧</span><div><h3>Centre de notifications</h3><p class="muted">Choisissez les alertes affichées à tous les membres du foyer.</p></div></div>
+    <section class="panel settings-card settings-collapsible-card" id="notification-preferences-card">
+      <details class="settings-collapsible">
+        <summary class="settings-collapsible-summary"><span class="settings-card-icon">♧</span><span class="settings-collapsible-title"><strong>Centre de notifications</strong><small>Choisissez les alertes affichées à tous les membres du foyer.</small></span><span class="settings-collapsible-chevron" aria-hidden="true">⌄</span></summary>
+        <div class="settings-collapsible-content">
       <form id="notification-preferences-form" class="notification-preferences-form">
         <label class="settings-check-row"><input type="checkbox" name="enabled" checked><span><strong>Activer le centre de notifications</strong><small>Masquer toutes les alertes si cette option est désactivée.</small></span></label>
         <div class="settings-preference-options">
@@ -92,9 +98,13 @@ export function renderSettings(session = {}) {
         ${isAdmin ? '<button class="primary-btn settings-save-preferences" type="submit">Enregistrer les préférences</button>' : '<p class="settings-readonly-note">Seul un administrateur peut modifier les préférences communes du foyer.</p>'}
         <p id="notification-preferences-status" class="settings-status" role="status" aria-live="polite"></p>
       </form>
+        </div>
+      </details>
     </section>
-    <section class="panel settings-card">
-      <div class="settings-card-heading"><span class="settings-card-icon">▣</span><div><h3>Sauvegarde des données</h3><p class="muted">Téléchargez une copie complète des informations de votre foyer au format JSON.</p></div></div>
+    <section class="panel settings-card settings-collapsible-card">
+      <details class="settings-collapsible">
+        <summary class="settings-collapsible-summary"><span class="settings-card-icon">▣</span><span class="settings-collapsible-title"><strong>Sauvegarde des données</strong><small>Téléchargez une copie complète des informations de votre foyer au format JSON.</small></span><span class="settings-collapsible-chevron" aria-hidden="true">⌄</span></summary>
+        <div class="settings-collapsible-content">
       ${isAdmin ? `
         <div class="settings-backup-info"><strong>Contenu de la sauvegarde</strong><p>Logement, pièces, équipements, entretien, dépenses, budgets, projets, documents, journal et membres du foyer.</p><small>La sauvegarde est générée à la demande. Elle ne modifie aucune donnée dans votre compte.</small></div>
         <button class="primary-btn settings-export-btn" type="button" data-action="export-household-backup">↓ Télécharger la sauvegarde</button>
@@ -107,6 +117,8 @@ export function renderSettings(session = {}) {
         <button class="primary-btn settings-restore-btn" id="restore-backup-button" type="button" data-action="restore-household-backup" disabled>Restaurer les données sélectionnées</button>
         <p id="restore-status" class="settings-status" role="status" aria-live="polite"></p>
       ` : '<p class="settings-readonly-note">Seul un administrateur du foyer peut exporter une sauvegarde complète.</p>'}
+        </div>
+      </details>
     </section>
     <section class="panel settings-card">
       <div class="settings-card-heading"><span class="settings-card-icon">☁</span><div><h3>Stockage et confidentialité</h3><p class="muted">Vos données restent dans votre espace Firebase privé.</p></div></div>
