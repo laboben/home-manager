@@ -582,3 +582,18 @@ p,small,strong,span,h1,h2,h3,h4,label{overflow-wrap:anywhere}
   .topbar{padding:0 10px}
   .topbar-left,.topbar-actions{gap:7px}
 }
+
+
+/* Formulaires compacts sur mobile : résumé repliable, édition toujours ouverte */
+.mobile-form-details{min-width:0}
+.mobile-form-details>.form-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;outline-offset:5px}
+.mobile-form-details>.form-section-heading::-webkit-details-marker{display:none}
+.mobile-form-details>.form-section-heading::after{content:'＋';display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;border-radius:8px;background:var(--accent-soft);color:var(--accent-strong);font-size:17px;font-weight:600}
+.mobile-form-details[open]>.form-section-heading{margin-bottom:16px;padding-bottom:13px;border-bottom:1px solid var(--line)}
+.mobile-form-details[open]>.form-section-heading::after{content:'−'}
+@media(min-width:701px){.mobile-form-details{display:block}}
+@media(max-width:700px){
+  .mobile-form-details:not([open])>.form-section-heading{margin:0;min-height:44px}
+  .mobile-form-details:not([open])>.form-section-heading h3{font-size:14px}
+  .mobile-form-details[open]>.form-section-heading{align-items:flex-start}
+}
