@@ -63,7 +63,7 @@ function documentCard(item) {
           ${item.expiryDate ? `<span class="document-expiry ${expired ? 'is-expired' : ''}">${expired ? 'Expiré' : 'Échéance'} : ${dateLabel(item.expiryDate)}</span>` : ''}
         </div>
         <div class="document-meta"><span>Document : ${dateLabel(item.documentDate)}</span></div>
-        ${item.notes ? `<p class="document-notes">${escapeHtml(item.notes)}</p>` : ''}
+        ${item.notes ? `<details class="mobile-card-details"><summary>Voir les notes et références</summary><p class="document-notes">${escapeHtml(item.notes)}</p></details>` : ''}
       </div>
       <div class="document-card-actions">
         <button class="secondary-btn" type="button" data-action="edit-document" data-document-id="${escapeHtml(item.id)}">Modifier</button>
