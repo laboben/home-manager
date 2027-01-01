@@ -139,7 +139,7 @@ async function renderNotifications() {
     if(badge){badge.textContent=count>99?'99+':String(count);badge.hidden=count===0;}
     const button=document.querySelector('#notification-button');
     if(button)button.setAttribute('aria-label',count+' notification(s)');
-    panel.innerHTML=count?'<div class="notification-panel-heading"><strong>Centre de notifications</strong><span>'+count+' alerte(s) active(s)</span></div>'+alerts.slice(0,20).map(item=>'<button type="button" class="notification-item '+item.level+'" data-page="'+item.page+'" '+(item.id?'data-notification-id="'+escapeHtml(item.id)+'"':'')+'><span class="notification-item-icon">'+item.icon+'</span><span class="notification-item-copy"><b>'+escapeHtml(item.title)+'</b><small>'+escapeHtml(item.message)+'</small></span><span class="notification-item-arrow">›</span></button>').join('')+(count>20?'<p class="notification-footer">20 premières alertes affichées.</p>':''):'<div class="notification-empty"><span>✓</span><strong>Tout est à jour</strong><p>Aucune échéance urgente ni aucun budget proche de sa limite.</p></div>';
+    panel.innerHTML=count?'<div class="notification-panel-heading"><strong>Centre de notifications</strong><span>'+count+' alerte(s) active(s)</span></div>'+alerts.slice(0,20).map(item=>'<button type="button" class="notification-item '+item.level+'" data-notification-result data-page="'+item.page+'" '+(item.id?'data-notification-id="'+escapeHtml(item.id)+'"':'')+'><span class="notification-item-icon">'+item.icon+'</span><span class="notification-item-copy"><b>'+escapeHtml(item.title)+'</b><small>'+escapeHtml(item.message)+'</small></span><span class="notification-item-arrow">›</span></button>').join('')+(count>20?'<p class="notification-footer">20 premières alertes affichées.</p>':''):'<div class="notification-empty"><span>✓</span><strong>Tout est à jour</strong><p>Aucune échéance urgente ni aucun budget proche de sa limite.</p></div>';
   } catch(error) {
     if(requestId!==notificationRequestId)return;
     panel.innerHTML='<p class="notification-error">Notifications indisponibles : '+escapeHtml(error.message)+'</p>';
@@ -775,6 +775,18 @@ document.addEventListener('click', event => {
   const page = event.target.closest('[data-page]');
   const action = event.target.closest('[data-action]');
   const searchResult=event.target.closest('[data-search-result]');
+  const notificationResult=event.target.closest('[data-notification-result]');
+  if(notificationResult){
+    event.preventDefault();
+    pendingSearchTarget=notificationResult.dataset.notificationId?{id:notificationResult.dataset.notificationId}:null;
+    active=notificationResult.dataset.page;
+    sidebarOpen=false;
+    notificationsOpen=false;
+    const panel=document.querySelector('#notification-panel');
+    if(panel)panel.hidden=true;
+    window.scrollTo(0,0);
+    renderApp();
+  }
   if(searchResult){
     event.preventDefault();
     pendingSearchTarget={id:searchResult.dataset.searchId};
@@ -787,7 +799,7 @@ document.addEventListener('click', event => {
     window.scrollTo(0,0);
     renderApp();
   }
-  if (page) {
+  if (page && !notificationResult) {
     event.preventDefault();
     active = page.dataset.page;
     sidebarOpen = false;
