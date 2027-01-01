@@ -73,6 +73,45 @@ function form(item) {
     '<label class="form-field full-field"><span>Notes / référence</span><textarea name="notes" rows="3" maxlength="1500">'+esc(item.notes)+'</textarea></label>'+
     '<div class="expense-form-actions"><p id="expense-message" class="save-message">Les dépenses sont partagées avec les membres du foyer.</p><div><button class="secondary-btn" type="button" data-action="cancel-expense">Annuler</button> <button class="primary-btn" type="submit">'+(editingId?'Enregistrer les modifications':'Ajouter la dépense')+'</button></div></div></section></form>';
 }
+function renderExpenseHistory(host) {
+  const section=host.querySelector('#expense-history');
+  if(!section)return;
+  const query=(section.querySelector('#expense-search')?.value||'').trim().toLocaleLowerCase('fr');
+  const category=section.querySelector('#expense-category-filter')?.value||'all';
+  const period=section.querySelector('#expense-period-filter')?.value||'all';
+  const custom=section.querySelector('#expense-custom-dates');
+  if(custom)custom.hidden=period!=='custom';
+  let from='',to='';
+  const now=new Date();
+  if(period==='month'){
+    from=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01';
+    to=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(new Date(now.getFullYear(),now.getMonth()+1,0).getDate()).padStart(2,'0');
+  } else if(period==='year'){
+    from=now.getFullYear()+'-01-01';to=now.getFullYear()+'-12-31';
+  } else if(period==='custom'){
+    from=section.querySelector('#expense-date-from')?.value||'';
+    to=section.querySelector('#expense-date-to')?.value||'';
+  }
+  const filtered=items.filter(item=>{
+    const title=(String(item.title||'')+' '+String(item.notes||'')).toLocaleLowerCase('fr');
+    if(query&&!title.includes(query))return false;
+    if(category!=='all'&&(item.category||'other')!==category)return false;
+    if(from&&(!item.date||item.date<from))return false;
+    if(to&&(!item.date||item.date>to))return false;
+    return true;
+  });
+  const total=filtered.reduce((sum,item)=>sum+(Number(item.amount)||0),0);
+  section.querySelector('#expense-result-count').textContent=filtered.length+' / '+items.length+' opération(s)';
+  section.querySelector('#expense-filter-total').textContent=euro(total);
+  const results=section.querySelector('#expense-history-results');
+  if(!filtered.length){
+    results.innerHTML='<div class="empty-expenses"><div class="empty-illustration">⌕</div><h4>Aucun résultat</h4><p>Modifiez votre recherche ou vos filtres pour retrouver une dépense.</p></div>';
+    return;
+  }
+  results.innerHTML='<div class="expense-table-wrap"><table class="expense-table"><thead><tr><th>Date</th><th>Dépense</th><th>Catégorie</th><th>Paiement</th><th class="amount-cell">Montant</th><th>Actions</th></tr></thead><tbody>'+
+    filtered.map(x=>'<tr><td>'+dateLabel(x.date)+'</td><td><strong>'+esc(x.title)+'</strong>'+(x.notes?'<small>'+esc(x.notes)+'</small>':'')+'</td><td>'+esc((categories.find(c=>c[0]===x.category)||categories[8])[1])+'</td><td>'+esc((methods.find(m=>m[0]===x.paymentMethod)||methods[5])[1])+'</td><td class="amount-cell">'+euro(x.amount)+'</td><td><div class="expense-actions"><button class="secondary-btn" type="button" data-action="edit-expense" data-id="'+esc(x.id)+'">Modifier</button><button class="danger-btn" type="button" data-action="delete-expense" data-id="'+esc(x.id)+'">Supprimer</button></div></td></tr>').join('')+
+    '</tbody></table></div>';
+}
 export async function renderBudget(session) {
   const host=document.querySelector('#page-body');
   if(!host)return;
@@ -87,11 +126,17 @@ export async function renderBudget(session) {
     const totalMonth=items.filter(x=>(x.date||'').slice(0,7)===month).reduce((s,x)=>s+(Number(x.amount)||0),0);
     const totalYear=items.filter(x=>(x.date||'').startsWith(year)).reduce((s,x)=>s+(Number(x.amount)||0),0);
     host.innerHTML=monthlyBudgetMarkup(budgetLimits,session)+recurringExpensesMarkup()+'<section class="expense-summary"><div><strong>'+euro(totalMonth)+'</strong><span>Dépenses du mois</span></div><div><strong>'+euro(totalYear)+'</strong><span>Dépenses de l’année</span></div><div><strong>'+items.length+'</strong><span>Dépenses enregistrées</span></div></section>'+form({})+
-      '<section class="expense-list-section"><div class="panel-heading"><div><p class="eyebrow">HISTORIQUE</p><h3>Vos dépenses</h3></div><span class="soft-tag">'+items.length+' opération(s)</span></div>'+
-      (items.length?'<div class="expense-table-wrap"><table class="expense-table"><thead><tr><th>Date</th><th>Dépense</th><th>Catégorie</th><th>Paiement</th><th class="amount-cell">Montant</th><th>Actions</th></tr></thead><tbody>'+
-      items.map(x=>'<tr><td>'+dateLabel(x.date)+'</td><td><strong>'+esc(x.title)+'</strong>'+(x.notes?'<small>'+esc(x.notes)+'</small>':'')+'</td><td>'+esc((categories.find(c=>c[0]===x.category)||categories[8])[1])+'</td><td>'+esc((methods.find(m=>m[0]===x.paymentMethod)||methods[5])[1])+'</td><td class="amount-cell">'+euro(x.amount)+'</td><td><div class="expense-actions"><button class="secondary-btn" type="button" data-action="edit-expense" data-id="'+esc(x.id)+'">Modifier</button><button class="danger-btn" type="button" data-action="delete-expense" data-id="'+esc(x.id)+'">Supprimer</button></div></td></tr>').join('')+
-      '</tbody></table></div>':'<div class="empty-expenses"><div class="empty-illustration">€</div><h4>Aucune dépense enregistrée</h4><p>Ajoutez votre première dépense pour commencer le suivi du budget.</p></div>')+'</section>';
+      '<section class="expense-list-section" id="expense-history"><div class="panel-heading"><div><p class="eyebrow">HISTORIQUE</p><h3>Vos dépenses</h3></div><span class="soft-tag" id="expense-result-count"></span></div>'+
+      '<div class="expense-filters"><label class="form-field"><span>Rechercher un libellé</span><input id="expense-search" type="search" placeholder="Ex. électricité, assurance…"></label><label class="form-field"><span>Catégorie</span><select id="expense-category-filter"><option value="all">Toutes les catégories</option>'+options(categories,'')+'</select></label><label class="form-field"><span>Période</span><select id="expense-period-filter"><option value="all">Tout l’historique</option><option value="month">Ce mois-ci</option><option value="year">Cette année</option><option value="custom">Dates personnalisées</option></select></label></div>'+
+      '<div class="expense-custom-dates" id="expense-custom-dates" hidden><label class="form-field"><span>Du</span><input id="expense-date-from" type="date"></label><label class="form-field"><span>Au</span><input id="expense-date-to" type="date"></label></div>'+
+      '<div class="expense-filter-total"><span>Total correspondant</span><strong id="expense-filter-total"></strong></div><div id="expense-history-results"></div></section>';
     host.querySelector('#expense-form').addEventListener('submit',e=>saveExpense(e,session));
+    const refreshHistory=()=>renderExpenseHistory(host);
+    ['expense-search','expense-category-filter','expense-period-filter','expense-date-from','expense-date-to'].forEach(id=>{
+      const control=host.querySelector('#'+id);
+      control?.addEventListener(id==='expense-search'?'input':'change',refreshHistory);
+    });
+    renderExpenseHistory(host);
     host.querySelector('#monthly-budget-form')?.addEventListener('submit',e=>saveMonthlyBudgets(e,session));
   } catch(error) {
     host.innerHTML='<section class="panel error-panel"><h3>Impossible de charger les dépenses</h3><p>'+esc(error.message)+'</p><button class="secondary-btn" data-action="retry-expenses">Réessayer</button></section>';
