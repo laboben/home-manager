@@ -116,6 +116,14 @@ function buildHouseholdActivities(data) {
 let householdHistoryPeriod='90';
 let householdHistoryType='all';
 let householdHistorySession=null;
+let householdHistorySearch='';
+function highlightHistoryText(value,query) {
+  const safe=esc(value);
+  if(!query)return safe;
+  const escaped=esc(query).replace(/[.*+?^${}()|[\]\\]/g,'\\let householdHistorySession=null;
+export async function renderHouseholdHistory');
+  try{return safe.replace(new RegExp('('+escaped+')','ig'),'<mark class="history-search-match">$1</mark>');}catch{return safe;}
+}
 export async function renderHouseholdHistory(session) {
   householdHistorySession=session||householdHistorySession;
   const host=document.querySelector('#page-body');
@@ -127,12 +135,18 @@ export async function renderHouseholdHistory(session) {
     const cutoff=new Date();
     if(householdHistoryPeriod!=='all') cutoff.setDate(cutoff.getDate()-Number(householdHistoryPeriod));
     const activities=buildHouseholdActivities(data).filter(item=>(householdHistoryPeriod==='all'||item.at>=cutoff)&&(householdHistoryType==='all'||item.type===householdHistoryType));
+    const query=householdHistorySearch.trim().toLocaleLowerCase('fr');
+    const matches=activities.filter(item=>!query||[item.title,item.label,item.detail].join(' ').toLocaleLowerCase('fr').includes(query));
     const options=[['all','Toutes les activités'],['entretien','Entretien'],['depense','Dépenses'],['projet','Projets'],['journal','Journal']];
-    const rows=activities.length?activities.map(item=>'<button type="button" class="history-activity-row" data-overview-result data-page="'+item.page+'" '+(item.id?'data-overview-id="'+esc(item.id)+'"':'')+'><span class="history-activity-icon">'+item.icon+'</span><span class="history-activity-copy"><b>'+esc(item.title)+'</b><small>'+esc(item.label)+' · '+esc(item.detail)+'</small></span><time>'+esc(new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'short',year:'numeric'}).format(item.at))+'</time><span class="history-activity-arrow">›</span></button>').join(''):'<div class="history-empty"><strong>Aucune activité pour ces filtres.</strong><p>Essayez une période plus large ou une autre catégorie.</p></div>';
-    host.innerHTML='<section class="panel household-history-panel"><div class="panel-heading"><div><p class="eyebrow">SUIVI DU FOYER</p><h3>Historique des activités</h3><p class="muted">Retrouvez les événements enregistrés dans les différentes rubriques.</p></div><span class="soft-tag">'+activities.length+' activité(s)</span></div><div class="history-filters"><label><span>Période</span><select id="history-period"><option value="30" '+(householdHistoryPeriod==='30'?'selected':'')+'>30 derniers jours</option><option value="90" '+(householdHistoryPeriod==='90'?'selected':'')+'>90 derniers jours</option><option value="365" '+(householdHistoryPeriod==='365'?'selected':'')+'>12 derniers mois</option><option value="all" '+(householdHistoryPeriod==='all'?'selected':'')+'>Depuis le début</option></select></label><label><span>Type d’activité</span><select id="history-type">'+options.map(([value,label])=>'<option value="'+value+'" '+(householdHistoryType===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label></div><div class="history-activity-list">'+rows+'</div></section>';
+    const rows=matches.length?matches.map(item=>'<button type="button" class="history-activity-row" data-overview-result data-page="'+item.page+'" '+(item.id?'data-overview-id="'+esc(item.id)+'"':'')+'><span class="history-activity-icon">'+item.icon+'</span><span class="history-activity-copy"><b>'+highlightHistoryText(item.title,householdHistorySearch.trim())+'</b><small>'+highlightHistoryText(item.label+' · '+item.detail,householdHistorySearch.trim())+'</small></span><time>'+esc(new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'short',year:'numeric'}).format(item.at))+'</time><span class="history-activity-arrow">›</span></button>').join(''):'<div class="history-empty"><strong>'+(query?'Aucun résultat pour cette recherche.':'Aucune activité pour ces filtres.')+'</strong><p>'+(query?'Essayez un autre mot-clé.':'Essayez une période plus large ou une autre catégorie.')+'</p></div>';
+    host.innerHTML='<section class="panel household-history-panel"><div class="panel-heading"><div><p class="eyebrow">SUIVI DU FOYER</p><h3>Historique des activités</h3><p class="muted">Retrouvez les événements enregistrés dans les différentes rubriques.</p></div><span class="soft-tag">'+activities.length+' activité(s)</span></div><div class="history-filters"><label><span>Période</span><select id="history-period"><option value="30" '+(householdHistoryPeriod==='30'?'selected':'')+'>30 derniers jours</option><option value="90" '+(householdHistoryPeriod==='90'?'selected':'')+'>90 derniers jours</option><option value="365" '+(householdHistoryPeriod==='365'?'selected':'')+'>12 derniers mois</option><option value="all" '+(householdHistoryPeriod==='all'?'selected':'')+'>Depuis le début</option></select></label><label><span>Type d’activité</span><select id="history-type">'+options.map(([value,label])=>'<option value="'+value+'" '+(householdHistoryType===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label></div><label class="history-search-field"><span>Rechercher dans l’historique</span><div class="history-search-input-wrap"><span aria-hidden="true">⌕</span><input id="history-search" type="search" value="'+esc(householdHistorySearch)+'" placeholder="Ex. facture, entretien, salle de bains…" autocomplete="off"></div></label><div class="history-activity-list">'+rows+'</div></section>';
   } catch(error) {
     host.innerHTML='<section class="panel error-panel"><h3>Historique indisponible</h3><p>'+esc(error.message)+'</p><button class="secondary-btn" data-action="retry-household-history">Réessayer</button></section>';
   }
+}
+export function updateHouseholdHistorySearch(value) {
+  householdHistorySearch=String(value||'');
+  renderHouseholdHistory(householdHistorySession||{});
 }
 export function updateHouseholdHistoryFilter(target) {
   if(target.id==='history-period') householdHistoryPeriod=target.value;
