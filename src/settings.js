@@ -43,8 +43,10 @@ export function renderSettings(session = {}) {
       </label>
       <p class="settings-preference-note">Ce réglage est enregistré uniquement sur cet appareil. Il ne modifie pas l’apparence des autres membres du foyer.</p>
     </section>
-    <section class="panel settings-card" id="dashboard-preferences-card">
-      <div class="settings-card-heading"><span class="settings-card-icon">▦</span><div><h3>Mon tableau de bord</h3><p class="muted">Choisissez les rubriques visibles et leur ordre d’affichage.</p></div></div>
+    <section class="panel settings-card dashboard-settings-card" id="dashboard-preferences-card">
+      <details class="settings-collapsible">
+        <summary class="settings-collapsible-summary"><span class="settings-card-icon">▦</span><span class="settings-collapsible-title"><strong>Mon tableau de bord</strong><small>Choisissez les rubriques visibles et leur ordre d’affichage.</small></span><span class="settings-collapsible-chevron" aria-hidden="true">⌄</span></summary>
+        <div class="settings-collapsible-content">
       <form id="dashboard-preferences-form">
         <div class="dashboard-preference-list">
           <div class="dashboard-preference-row" data-dashboard-row="metrics">
@@ -71,6 +73,8 @@ export function renderSettings(session = {}) {
         <button class="primary-btn settings-save-preferences" type="submit">Enregistrer mon tableau de bord</button>
         <p id="dashboard-preferences-status" class="settings-status" role="status" aria-live="polite"></p>
       </form>
+        </div>
+      </details>
     </section>
     <section class="panel settings-card" id="notification-preferences-card">
       <div class="settings-card-heading"><span class="settings-card-icon">♧</span><div><h3>Centre de notifications</h3><p class="muted">Choisissez les alertes affichées à tous les membres du foyer.</p></div></div>
