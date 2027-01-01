@@ -6,7 +6,7 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email_verified == true;
     }
 
-    function memberPath(householdId, userId) {
+    function invitationPath(householdId, invitationId) {\n      return /databases/$(database)/documents/households/$(householdId)/invitations/$(invitationId);\n    }\n\n    function memberPath(householdId, userId) {
       return /databases/$(database)/documents/households/$(householdId)/members/$(userId);
     }
 
@@ -31,11 +31,22 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == userId
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.householdId is string
-        && getAfter(/databases/$(database)/documents/households/$(request.resource.data.householdId)).data.createdBy == request.auth.uid
-        && getAfter(memberPath(request.resource.data.householdId, userId)).data.role == 'admin';
+        && (
+          (getAfter(/databases/$(database)/documents/households/$(request.resource.data.householdId)).data.createdBy == request.auth.uid
+            && getAfter(memberPath(request.resource.data.householdId, userId)).data.role == 'admin')
+          ||
+          (request.resource.data.invitationId is string
+            && get(invitationPath(request.resource.data.householdId, request.resource.data.invitationId)).data.email == request.auth.token.email
+            && get(invitationPath(request.resource.data.householdId, request.resource.data.invitationId)).data.role in ['member','reader']
+            && getAfter(memberPath(request.resource.data.householdId, userId)).data.role == get(invitationPath(request.resource.data.householdId, request.resource.data.invitationId)).data.role)
+        );
       allow update: if signedIn() && request.auth.uid == userId
         && request.resource.data.email == resource.data.email
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['householdId']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['householdId','invitationId'])
+        && request.resource.data.invitationId is string
+        && get(invitationPath(request.resource.data.householdId, request.resource.data.invitationId)).data.email == request.auth.token.email
+        && get(invitationPath(request.resource.data.householdId, request.resource.data.invitationId)).data.role in ['member','reader']
+        && getAfter(memberPath(request.resource.data.householdId, userId)).data.role == get(invitationPath(request.resource.data.householdId, request.resource.data.invitationId)).data.role;
       allow delete: if false;
     }
 
@@ -53,8 +64,25 @@ service cloud.firestore {
           || (signedIn() && userId == request.auth.uid
             && request.resource.data.uid == request.auth.uid
             && request.resource.data.role == 'admin'
-            && getAfter(/databases/$(database)/documents/households/$(householdId)).data.createdBy == request.auth.uid);
+            && getAfter(/databases/$(database)/documents/households/$(householdId)).data.createdBy == request.auth.uid)
+          || (signedIn() && userId == request.auth.uid
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.email == request.auth.token.email
+            && get(invitationPath(householdId, request.resource.data.invitationId)).data.email == request.auth.token.email
+            && request.resource.data.role == get(invitationPath(householdId, request.resource.data.invitationId)).data.role
+            && request.resource.data.role in ['member','reader']);
         allow update, delete: if isAdmin(householdId);
+      }
+
+      match /invitations/{invitationId} {
+        allow create: if isAdmin(householdId)
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.email is string
+          && request.resource.data.role in ['member','reader'];
+        allow read: if signedIn() && request.auth.token.email == resource.data.email;
+        allow delete: if isAdmin(householdId)
+          || (signedIn() && request.auth.token.email == resource.data.email);
+        allow update: if false;
       }
 
       match /profile/{documentId} {
