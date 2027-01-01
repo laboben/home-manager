@@ -606,7 +606,7 @@ document.addEventListener('click', event => {
     if (action.dataset.action === 'retry-rooms') renderPieces();
     if (action.dataset.action === 'retry-equipment') renderEquipements();
     if (action.dataset.action === 'retry-tasks') renderEntretien();
-    if (['retry-expenses','edit-expense','delete-expense','cancel-expense'].includes(action.dataset.action)) handleBudgetAction(action,currentSession);
+    if (['retry-expenses','edit-expense','delete-expense','cancel-expense','pay-recurring-expense'].includes(action.dataset.action)) handleBudgetAction(action,currentSession);
     if (['retry-projects','edit-project','delete-project','cancel-project'].includes(action.dataset.action)) handleProjectAction(action,currentSession);
     if (['retry-documents','edit-document','delete-document','cancel-document-edit'].includes(action.dataset.action)) handleDocumentAction(action,currentSession);
     if (['retry-journal','edit-journal-entry','delete-journal-entry','cancel-journal-edit'].includes(action.dataset.action)) handleJournalAction(action,currentSession);
