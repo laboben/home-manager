@@ -125,9 +125,6 @@ function highlightHistoryText(value,query) {
   if(index<0)return safe;
   return safe.slice(0,index)+'<mark class="history-search-match">'+safe.slice(index,index+term.length)+'</mark>'+safe.slice(index+term.length);
 }
-export async function renderHouseholdHistory');
-  try{return safe.replace(new RegExp('('+escaped+')','ig'),'<mark class="history-search-match">$1</mark>');}catch{return safe;}
-}
 export async function renderHouseholdHistory(session) {
   householdHistorySession=session||householdHistorySession;
   const host=document.querySelector('#page-body');
