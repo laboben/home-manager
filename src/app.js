@@ -782,7 +782,7 @@ export function renderApp(session) {
 let mobileFormObserver = null;
 
 function enhanceMobileForms(root) {
-  const selectors = '.room-form,.equipment-form,.task-form,.expense-form,.project-form,.document-form,.journal-form';
+  const selectors = '.room-form,.equipment-form,.task-form,.expense-form,.project-form,.document-form,.journal-form,.meter-reading-form';
   root.querySelectorAll(selectors).forEach(form => {
     if (form.querySelector('.mobile-form-details')) return;
     const heading = form.querySelector('.form-section-heading');
