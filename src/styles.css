@@ -496,3 +496,89 @@
 .annual-category-field input{width:100%;min-width:0}
 @media(max-width:760px){.annual-category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.annual-category-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.annual-category-title{flex-direction:column}.annual-category-totals{justify-content:flex-start}.annual-category-grid,.annual-category-fields{grid-template-columns:1fr}.annual-category-settings>summary{align-items:flex-start;flex-wrap:wrap}.annual-category-settings>summary small{width:100%;padding-left:22px}}
+
+
+/* Confort mobile global : éviter les débordements et les textes à faire défiler */
+html,body{max-width:100%;overflow-x:hidden}
+button,a,input,select,textarea{max-width:100%}
+p,small,strong,span,h1,h2,h3,h4,label{overflow-wrap:anywhere}
+.panel-heading,.form-section-heading{min-width:0;flex-wrap:wrap}
+.panel-heading>*,.form-section-heading>*{min-width:0}
+@media(max-width:700px){
+  .page-content{padding:18px 12px 28px}
+  .page-heading{margin-bottom:18px}
+  .page-heading h1{font-size:21px;line-height:1.2}
+  .page-heading p{line-height:1.5}
+  .module-intro{align-items:flex-start;gap:11px;margin:5px 0 17px}
+  .module-intro h2{font-size:18px;line-height:1.25}
+  .module-intro p{line-height:1.45}
+  .panel,.insight-panel,.stats-panel,.rooms-list-section,.equipment-list-section,.task-list-section{padding:14px;border-radius:11px}
+  .panel-heading{align-items:flex-start;gap:8px}
+  .panel-heading h3,.form-section-heading h3{font-size:14px;line-height:1.3}
+  .eyebrow{line-height:1.35;letter-spacing:.9px}
+  .muted,.save-message{line-height:1.5}
+  .primary-btn,.secondary-btn,.danger-btn{min-height:40px;padding:9px 11px;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+  .form-field input,.form-field select,.form-field textarea{font-size:16px;min-height:44px}
+  .form-field textarea{min-height:90px}
+  .form-actions,.room-form-actions,.equipment-form-actions,.task-form-actions,.document-form-actions,.journal-form-actions{gap:10px}
+  .form-actions>*,.room-form-actions>*,.equipment-form-actions>*,.task-form-actions>*{min-width:0}
+  .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .stat-card{min-width:0;padding:11px}
+  .stat-card strong{font-size:20px;line-height:1.2;overflow-wrap:anywhere}
+  .stat-top{align-items:flex-start;gap:6px}
+  .stat-top>span:first-child{line-height:1.35}
+  .task-summary{gap:7px}
+  .task-summary>div{padding:11px 9px;min-width:0}
+  .task-summary strong{font-size:19px}
+  .task-summary span{font-size:10px;line-height:1.35;display:block}
+  .room-card,.equipment-card,.document-card,.journal-card,.member-card,.task-card,.project-card{min-width:0}
+  .room-card-actions,.equipment-card-actions,.document-card-actions,.journal-card-actions,.task-card-actions,.member-actions{flex-wrap:wrap;min-width:0}
+  .room-card-actions button,.equipment-card-actions button,.document-card-actions button,.task-card-actions button,.member-actions button{min-width:0;white-space:normal}
+  .room-card-actions button,.equipment-card-actions button{flex:1 1 110px}
+  .document-card,.journal-card{gap:9px}
+  .document-card-heading,.journal-card-heading{flex-wrap:wrap;gap:7px}
+  .document-expiry,.journal-cost{white-space:normal}
+  .expense-table-wrap{overflow:visible}
+  .expense-table{min-width:0;width:100%;display:block}
+  .expense-table thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .expense-table tbody{display:grid;gap:10px}
+  .expense-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+  .expense-table td{display:block;min-width:0;padding:7px 0;border:0;text-align:left;overflow-wrap:anywhere}
+  .expense-table td::before{content:attr(data-label);display:block;margin-bottom:3px;color:var(--muted);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+  .expense-table td[data-label="Dépense"],.expense-table td[data-label="Actions"]{grid-column:1/-1}
+  .expense-table td[data-label="Dépense"] strong{font-size:13px;line-height:1.35}
+  .expense-table td[data-label="Dépense"] small{max-width:none;line-height:1.45}
+  .expense-table .amount-cell{text-align:left;white-space:normal}
+  .expense-actions{flex-wrap:wrap;white-space:normal}
+  .expense-actions button{flex:1 1 100px}
+  .expense-filters{gap:9px}
+  .expense-filter-total{padding:11px 12px}
+  .annual-budget-summary{gap:8px}
+  .annual-budget-summary>div{padding:11px}
+  .annual-budget-summary strong{font-size:18px}
+  .annual-budget-months,.annual-category-grid{gap:8px}
+  .annual-budget-month,.annual-category-card{padding:11px}
+  .annual-budget-values,.annual-category-values{gap:8px}
+  .annual-category-totals{gap:8px 14px}
+  .annual-category-totals span{white-space:normal}
+  .annual-target-grid,.annual-category-fields{gap:9px}
+  .annual-budget-settings>summary,.annual-category-settings>summary,.monthly-budget-settings>summary{line-height:1.4}
+  .recurring-expense-card{gap:8px;padding:11px}
+  .recurring-expense-date{white-space:normal;text-align:right}
+  .recurring-expense-date b{font-size:11px}
+  .member-role{padding-left:0}
+  .member-main{min-width:0}
+  .member-role-select{flex-wrap:wrap}
+  .member-role-select select{min-width:0}
+}
+@media(max-width:380px){
+  .page-content{padding-left:10px;padding-right:10px}
+  .stats-grid{grid-template-columns:1fr 1fr}
+  .expense-table tr{grid-template-columns:1fr 1fr;padding:9px}
+  .expense-filters{grid-template-columns:1fr}
+  .expense-filters .form-field:first-child{grid-column:auto}
+  .task-summary{grid-template-columns:1fr}
+  .annual-target-grid,.annual-category-fields{grid-template-columns:1fr}
+  .topbar{padding:0 10px}
+  .topbar-left,.topbar-actions{gap:7px}
+}
