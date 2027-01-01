@@ -154,7 +154,7 @@ function renderExpenseHistory(host) {
     return;
   }
   results.innerHTML='<div class="expense-table-wrap"><table class="expense-table"><thead><tr><th>Date</th><th>Dépense</th><th>Catégorie</th><th>Paiement</th><th class="amount-cell">Montant</th><th>Actions</th></tr></thead><tbody>'+
-    filtered.map(x=>'<tr><td>'+dateLabel(x.date)+'</td><td><strong>'+esc(x.title)+'</strong>'+(x.notes?'<small>'+esc(x.notes)+'</small>':'')+'</td><td>'+esc((categories.find(c=>c[0]===x.category)||categories[8])[1])+'</td><td>'+esc((methods.find(m=>m[0]===x.paymentMethod)||methods[5])[1])+'</td><td class="amount-cell">'+euro(x.amount)+'</td><td><div class="expense-actions"><button class="secondary-btn" type="button" data-action="edit-expense" data-id="'+esc(x.id)+'">Modifier</button><button class="danger-btn" type="button" data-action="delete-expense" data-id="'+esc(x.id)+'">Supprimer</button></div></td></tr>').join('')+
+    filtered.map(x=>'<tr><td data-label="Date">'+dateLabel(x.date)+'</td><td data-label="Dépense"><strong>'+esc(x.title)+'</strong>'+(x.notes?'<small>'+esc(x.notes)+'</small>':'')+'</td><td data-label="Catégorie">'+esc((categories.find(c=>c[0]===x.category)||categories[8])[1])+'</td><td data-label="Paiement">'+esc((methods.find(m=>m[0]===x.paymentMethod)||methods[5])[1])+'</td><td data-label="Montant" class="amount-cell">'+euro(x.amount)+'</td><td data-label="Actions"><div class="expense-actions"><button class="secondary-btn" type="button" data-action="edit-expense" data-id="'+esc(x.id)+'">Modifier</button><button class="danger-btn" type="button" data-action="delete-expense" data-id="'+esc(x.id)+'">Supprimer</button></div></td></tr>').join('')+
     '</tbody></table></div>';
 }
 export async function renderBudget(session) {
