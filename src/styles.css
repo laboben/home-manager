@@ -844,3 +844,8 @@ p,small,strong,span,h1,h2,h3,h4,label{overflow-wrap:anywhere}
 .settings-restore-btn{margin-top:14px;min-height:46px}
 .settings-restore-btn:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:700px){.settings-file-input{font-size:14px}.settings-restore-btn{width:100%}}
+
+/* Préférences d'apparence dans les paramètres */
+.settings-preference-field{display:block;max-width:420px;margin-top:18px}
+.settings-preference-field select{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--text);font:inherit}
+.settings-preference-note{margin:12px 0 0;color:var(--muted);font-size:11px;line-height:1.55}
