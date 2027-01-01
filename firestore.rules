@@ -131,6 +131,10 @@ service cloud.firestore {
         allow read: if isMember(householdId);
         allow create, update, delete: if canEdit(householdId);
       }
+      match /meterReadings/{documentId} {
+        allow read: if isMember(householdId);
+        allow create, update, delete: if canEdit(householdId);
+      }
       match /settings/{documentId} {
         allow read: if isMember(householdId);
         allow create, update, delete: if isAdmin(householdId);
