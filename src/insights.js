@@ -115,7 +115,9 @@ function buildHouseholdActivities(data) {
 }
 let householdHistoryPeriod='90';
 let householdHistoryType='all';
+let householdHistorySession=null;
 export async function renderHouseholdHistory(session) {
+  householdHistorySession=session||householdHistorySession;
   const host=document.querySelector('#page-body');
   if(!host)return;
   host.innerHTML='<section class="panel loading-panel">Chargement de l’historique du foyer…</section>';
@@ -135,7 +137,7 @@ export async function renderHouseholdHistory(session) {
 export function updateHouseholdHistoryFilter(target) {
   if(target.id==='history-period') householdHistoryPeriod=target.value;
   if(target.id==='history-type') householdHistoryType=target.value;
-  renderHouseholdHistory(window.__hmCurrentSession||{});
+  renderHouseholdHistory(householdHistorySession||{});
 }
 function dashboardMarkup(data) {
   const now = new Date(), month = monthKey(now);
