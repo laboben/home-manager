@@ -49,7 +49,7 @@ service cloud.firestore {
 
       match /members/{userId} {
         allow read: if isMember(householdId);
-        allow create: if isAdmin(householdId)
+        allow create: if (isAdmin(householdId) && request.resource.data.role in ['member', 'reader'])
           || (signedIn() && userId == request.auth.uid
             && request.resource.data.uid == request.auth.uid
             && request.resource.data.role == 'admin'
