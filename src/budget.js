@@ -154,9 +154,9 @@ export async function renderBudget(session) {
     const [snap,budgetSnap,annualSnap]=await Promise.all([getDocs(collection(db,'households',session.householdId,'expenses')),getDoc(doc(db,'households',session.householdId,'settings','monthlyBudgets')),getDoc(doc(db,'households',session.householdId,'settings','annualBudget-'+year))]);
     items=snap.docs.map(x=>Object.assign({id:x.id},x.data())).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
     const budgetLimits=budgetSnap.exists()&&budgetSnap.data().limits&&typeof budgetSnap.data().limits==='object'?budgetSnap.data().limits:{};
-    const now=new Date(), month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0'), year=String(now.getFullYear());
+    const now=new Date(), month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
     const totalMonth=items.filter(x=>(x.date||'').slice(0,7)===month).reduce((s,x)=>s+(Number(x.amount)||0),0);
-    const totalYear=items.filter(x=>(x.date||'').startsWith(year)).reduce((s,x)=>s+(Number(x.amount)||0),0);
+    const totalYear=items.filter(x=>(x.date||'').startsWith(String(year))).reduce((s,x)=>s+(Number(x.amount)||0),0);
     const annualData=annualSnap.exists()?annualSnap.data():null;
     host.innerHTML=annualBudgetMarkup(annualData,budgetLimits,session)+monthlyBudgetMarkup(budgetLimits,session)+recurringExpensesMarkup()+'<section class="expense-summary"><div><strong>'+euro(totalMonth)+'</strong><span>Dépenses du mois</span></div><div><strong>'+euro(totalYear)+'</strong><span>Dépenses de l’année</span></div><div><strong>'+items.length+'</strong><span>Dépenses enregistrées</span></div></section>'+form({})+
       '<section class="expense-list-section" id="expense-history"><div class="panel-heading"><div><p class="eyebrow">HISTORIQUE</p><h3>Vos dépenses</h3></div><span class="soft-tag" id="expense-result-count"></span></div>'+
