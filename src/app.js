@@ -5,7 +5,7 @@ import { renderProjects, handleProjectAction } from './projects.js';
 import { renderDocuments, handleDocumentAction } from './documents.js';
 import { renderJournal, handleJournalAction } from './journal.js';
 import { renderHousehold, handleHouseholdAction } from './household.js';
-import { renderDashboard, renderStatistics } from './insights.js';
+import { renderDashboard, renderStatistics, renderHouseholdHistory, updateHouseholdHistoryFilter } from './insights.js';
 import { renderSettings, handleSettingsAction, handleSettingsFileChange, loadNotificationPreferences, saveNotificationPreferences, loadDashboardPreferences, saveDashboardPreferences, moveDashboardPreference } from './settings.js';
 
 const modules = [
@@ -20,6 +20,7 @@ const modules = [
   { id: 'journal', label: 'Journal de la maison', icon: '☷', group: 'suivi' },
   { id: 'foyer', label: 'Membres du foyer', icon: '♙', group: 'organisation' },
   { id: 'statistiques', label: 'Statistiques', icon: '▥', group: 'organisation' },
+  { id: 'historique', label: 'Historique du foyer', icon: '◷', group: 'organisation' },
   { id: 'parametres', label: 'Paramètres', icon: '⚙', group: 'organisation' }
 ];
 
@@ -35,6 +36,7 @@ const titles = {
   journal: ['Journal de la maison', 'Gardez une trace de la vie de votre logement.'],
   foyer: ['Membres du foyer', 'Gérez les personnes et leurs accès.'],
   statistiques: ['Statistiques', 'Suivez les indicateurs de votre logement.'],
+  historique: ['Historique du foyer', 'Consultez les événements enregistrés dans votre maison.'],
   parametres: ['Paramètres', 'Personnalisez votre application.']
 };
 
@@ -702,7 +704,7 @@ async function saveLogement(event) {
   }
 }
 function pageContent() {
-  if (active === 'dashboard' || active === 'statistiques') return '';
+  if (active === 'dashboard' || active === 'statistiques' || active === 'historique') return '';
   if (active === 'logement' || active === 'pieces' || active === 'equipements' || active === 'entretien' || active === 'budget' || active === 'travaux' || active === 'documents' || active === 'journal' || active === 'foyer' || active === 'parametres') return '';
   const [title, description] = titles[active];
   const module = modules.find(m => m.id === active);
@@ -738,6 +740,7 @@ export function renderApp(session) {
   if (today) today.textContent = new Intl.DateTimeFormat('fr-FR', {weekday:'long', day:'numeric', month:'long', year:'numeric'}).format(new Date());
   if (active === 'dashboard') renderDashboard(currentSession);
   if (active === 'statistiques') renderStatistics(currentSession);
+  if (active === 'historique') renderHouseholdHistory(currentSession);
   if (active === 'logement') renderLogement();
   if (active === 'pieces') renderPieces();
   if (active === 'equipements') renderEquipements();
@@ -799,6 +802,10 @@ document.addEventListener('change', event => {
   }
 });
 
+document.addEventListener('change', event => {
+  if(event.target.matches('#history-period,#history-type')) updateHouseholdHistoryFilter(event.target);
+});
+
 document.addEventListener('click', event => {
   const dashboardMove = event.target.closest('[data-dashboard-move]');
   if (dashboardMove) { event.preventDefault(); moveDashboardPreference(dashboardMove); return; }
@@ -856,6 +863,7 @@ document.addEventListener('click', event => {
     if (action.dataset.action === 'print-insights') { window.print(); }
     if (action.dataset.action === 'export-household-backup') handleSettingsAction(action, currentSession);
     if (action.dataset.action === 'restore-household-backup') handleSettingsAction(action, currentSession);
+    if (action.dataset.action === 'retry-household-history') renderHouseholdHistory(currentSession);
     if (action.dataset.action === 'retry-insights') {
       if (active === 'statistiques') renderStatistics(currentSession);
       else renderDashboard(currentSession);
