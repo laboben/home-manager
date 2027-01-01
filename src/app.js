@@ -568,17 +568,203 @@ function taskDate(value) {
 function taskNextDate(lastDone, frequency) {
   if (!lastDone || frequency === 'once') return '';
   const date = new Date(`${lastDone}T12:00:00`);
-  const days = {daily:1, weekly:7, monthly:30, quarterly:90, yearly:365, biennial:730}[frequency];
+  const days = {daily:1, weekly:7, monthly:30, quarterly:90, seasonal:90, semiannual:180, bimonthly:60, yearly:365, biennial:730, after_use:1}[frequency];
   if (!days) return '';
-  if (['monthly','quarterly','yearly','biennial'].includes(frequency)) {
-    date.setMonth(date.getMonth() + ({monthly:1,quarterly:3,yearly:12,biennial:24}[frequency]));
+  if (['monthly','quarterly','seasonal','semiannual','bimonthly','yearly','biennial'].includes(frequency)) {
+    date.setMonth(date.getMonth() + ({monthly:1,bimonthly:2,quarterly:3,seasonal:3,semiannual:6,yearly:12,biennial:24}[frequency]));
   } else date.setDate(date.getDate() + days);
   return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 }
-const taskFrequencies = [['once','Ponctuelle'],['weekly','Hebdomadaire'],['monthly','Mensuelle'],['quarterly','Trimestrielle'],['yearly','Annuelle'],['biennial','Tous les 2 ans']];
+const taskFrequencies = [['once','Ponctuelle'],['after_use','Après chaque utilisation'],['weekly','Hebdomadaire'],['monthly','Mensuelle'],['bimonthly','Tous les 2 mois'],['quarterly','Trimestrielle'],['seasonal','Saisonnière'],['semiannual','Tous les 6 mois'],['yearly','Annuelle'],['biennial','Tous les 2 ans']];
 const taskCategories = [['cleaning','Nettoyage'],['heating','Chauffage / climatisation'],['plumbing','Plomberie'],['electrical','Électricité'],['garden','Jardin / extérieur'],['safety','Sécurité'],['appliance','Équipements'],['other','Autre']];
 function taskFrequencyLabel(value) { return taskFrequencies.find(([key]) => key === value)?.[1] || 'Ponctuelle'; }
 function taskCategoryLabel(value) { return taskCategories.find(([key]) => key === value)?.[1] || 'Autre'; }
+
+const taskLibrary = [
+  ['clean-windows','Nettoyer les vitres','cleaning','quarterly','Adapter la fréquence à l’exposition et à la météo.'],
+  ['clean-frames','Nettoyer les encadrements de fenêtres','cleaning','semiannual',''],
+  ['clean-shutters','Nettoyer les volets','cleaning','semiannual',''],
+  ['clean-window-tracks','Nettoyer les rails de fenêtres','cleaning','quarterly','Retirer poussières et débris.'],
+  ['deep-floors','Nettoyer les sols en profondeur','cleaning','quarterly',''],
+  ['clean-skirtings','Nettoyer les plinthes','cleaning','semiannual',''],
+  ['dust-lights','Dépoussiérer les luminaires','cleaning','quarterly','Couper l’alimentation avant toute intervention sur un luminaire.'],
+  ['clean-vent-grilles','Nettoyer les grilles de ventilation','cleaning','quarterly','Ne pas modifier les réglages de ventilation.'],
+  ['wash-curtains','Nettoyer les rideaux et voilages','cleaning','semiannual','Suivre les consignes d’entretien des textiles.'],
+  ['clean-rugs','Nettoyer les tapis et moquettes','cleaning','semiannual',''],
+  ['clean-tile-grout','Nettoyer les joints de carrelage','cleaning','semiannual',''],
+  ['descale-taps','Détartrer les robinets et pommeaux de douche','cleaning','quarterly',''],
+  ['clean-vmc-mouths','Nettoyer les bouches de VMC','heating','quarterly','Nettoyage superficiel selon la notice, sans dérégler l’installation.'],
+  ['clean-fridge','Nettoyer le réfrigérateur','appliance','monthly',''],
+  ['clean-fridge-seals','Nettoyer les joints du réfrigérateur','appliance','quarterly','Vérifier leur état et leur bonne fermeture.'],
+  ['clean-freezer','Nettoyer le congélateur','appliance','semiannual',''],
+  ['defrost-freezer','Dégivrer le congélateur si nécessaire','appliance','once','À faire lorsque la couche de givre le justifie et selon la notice.'],
+  ['clean-oven','Nettoyer le four','appliance','quarterly','Adapter la fréquence à l’utilisation.'],
+  ['clean-microwave','Nettoyer le micro-ondes','appliance','monthly',''],
+  ['clean-hood-filters','Nettoyer les filtres de la hotte','appliance','monthly','Respecter les consignes du fabricant.'],
+  ['degrease-hood','Dégraisser la hotte','appliance','semiannual',''],
+  ['dishwasher-filter','Nettoyer le filtre du lave-vaisselle','appliance','monthly',''],
+  ['dishwasher-care','Effectuer un cycle d’entretien du lave-vaisselle','appliance','quarterly','Utiliser un produit adapté et suivre la notice.'],
+  ['washer-filter','Nettoyer le filtre du lave-linge','appliance','quarterly','Prévoir un récipient pour recueillir l’eau résiduelle.'],
+  ['washer-care','Effectuer un cycle d’entretien du lave-linge','appliance','bimonthly','Lancer le programme et le produit préconisés par le fabricant.'],
+  ['washer-drawer','Nettoyer le bac à lessive','appliance','quarterly',''],
+  ['dryer-filter','Nettoyer le filtre à peluches du sèche-linge','appliance','after_use','Après chaque utilisation, conformément à la notice.'],
+  ['dryer-condenser','Nettoyer le condenseur du sèche-linge','appliance','quarterly','Si le modèle possède un condenseur accessible ; suivre la notice.'],
+  ['coffee-machine','Détartrer la cafetière','appliance','quarterly','La fréquence dépend de la dureté de l’eau et de l’usage.'],
+  ['small-appliances','Nettoyer le petit électroménager','appliance','quarterly','Débrancher avant nettoyage.'],
+  ['boiler-service','Faire entretenir la chaudière','heating','yearly','Faire intervenir un professionnel selon les obligations applicables et le type d’appareil.'],
+  ['heat-pump-service','Faire contrôler la pompe à chaleur','heating','yearly','Périodicité et obligations selon puissance, fluide et notice ; professionnel qualifié.'],
+  ['ac-filters','Nettoyer les filtres de climatisation','heating','quarterly','En période d’utilisation, adapter à la notice et à l’environnement.'],
+  ['ac-check','Faire contrôler la climatisation','heating','yearly','Contrôle professionnel selon les caractéristiques de l’installation et la réglementation.'],
+  ['bleed-radiators','Purger les radiateurs si nécessaire','heating','once','À effectuer si des signes d’air dans le circuit apparaissent et si la notice le prévoit.'],
+  ['heating-pressure','Vérifier la pression du circuit de chauffage','heating','quarterly','Comparer à la plage indiquée par le fabricant ; ne pas intervenir en cas de doute.'],
+  ['clean-radiators','Nettoyer les radiateurs','heating','semiannual',''],
+  ['ventilation-check','Faire vérifier le système de ventilation','heating','yearly','Contrôle adapté au système installé.'],
+  ['ventilation-filters','Nettoyer ou remplacer les filtres de ventilation','heating','quarterly','Suivre la notice et les indicateurs d’encrassement.'],
+  ['thermostat-check','Vérifier le thermostat','heating','semiannual','Vérifier les piles et la cohérence des réglages.'],
+  ['check-taps-leaks','Vérifier les robinets et rechercher les fuites','plumbing','quarterly',''],
+  ['check-hoses','Contrôler visuellement les flexibles d’alimentation','plumbing','semiannual','Rechercher craquelures, corrosion ou suintement.'],
+  ['check-sanitary-seals','Contrôler les joints des sanitaires','plumbing','semiannual',''],
+  ['descale-aerators','Détartrer les mousseurs de robinets','plumbing','semiannual',''],
+  ['water-heater-safety','Vérifier visuellement le groupe de sécurité du chauffe-eau','plumbing','semiannual','Ne pas démonter ; suivre la notice et faire intervenir un professionnel si anomalie.'],
+  ['check-moisture','Contrôler les traces d’humidité','plumbing','quarterly','Inspecter les zones sensibles et rechercher l’origine des traces.'],
+  ['check-drains','Vérifier le bon écoulement des évacuations','plumbing','semiannual',''],
+  ['water-heater-service','Faire contrôler le chauffe-eau','plumbing','yearly','Selon le type d’appareil et les préconisations du fabricant.'],
+  ['test-smoke-detector','Tester les détecteurs de fumée','safety','monthly','Utiliser le bouton de test et suivre la notice.'],
+  ['smoke-detector-battery','Vérifier les piles et l’état des détecteurs de fumée','safety','semiannual','Remplacer les piles ou l’appareil selon les indications du fabricant.'],
+  ['visible-sockets','Vérifier visuellement les prises et interrupteurs','electrical','semiannual','Ne pas démonter ; faire traiter toute anomalie par un professionnel.'],
+  ['outdoor-lights','Vérifier les éclairages extérieurs','electrical','quarterly',''],
+  ['emergency-lights','Tester les éclairages de secours si présents','safety','semiannual','Selon les consignes du fabricant et le type d’équipement.'],
+  ['electrical-panel','Inspecter visuellement le tableau électrique','electrical','semiannual','Ne pas ouvrir ni intervenir à l’intérieur du tableau.'],
+  ['co-detector','Tester les détecteurs de monoxyde de carbone si présents','safety','monthly','Suivre strictement la notice du détecteur.'],
+  ['extinguisher','Vérifier les extincteurs si présents','safety','semiannual','Contrôler l’indicateur et l’échéance d’entretien selon la notice.'],
+  ['alarm-test','Tester les alarmes et systèmes de sécurité','safety','quarterly','Prévenir les personnes concernées avant un test sonore.'],
+  ['locks-check','Vérifier les serrures et verrous','safety','semiannual',''],
+  ['gutters','Nettoyer les gouttières','garden','semiannual','Intervention en sécurité ; faire appel à un professionnel si accès en hauteur risqué.'],
+  ['downpipes','Vérifier les descentes d’eau pluviale','garden','semiannual',''],
+  ['terrace-clean','Nettoyer les terrasses','garden','semiannual','Choisir une méthode compatible avec le revêtement.'],
+  ['facade-check','Inspecter les façades accessibles','garden','yearly',''],
+  ['roof-ground-check','Vérifier visuellement la toiture depuis le sol','garden','semiannual','Ne pas monter sur le toit ; faire appel à un couvreur en cas de doute.'],
+  ['fence-gate','Contrôler les clôtures et portails','garden','semiannual',''],
+  ['gate-lubrication','Lubrifier les mécanismes du portail','garden','semiannual','Produit et points de graissage selon la notice.'],
+  ['lawn','Entretenir la pelouse','garden','seasonal','Adapter aux saisons, à la météo et à la pousse.'],
+  ['hedges','Tailler les haies','garden','seasonal','Respecter les périodes de nidification et les règles locales.'],
+  ['trees-shrubs','Tailler les arbres et arbustes si nécessaire','garden','seasonal','Respecter les périodes adaptées à chaque essence.'],
+  ['garden-tools','Nettoyer et contrôler les outils de jardin','garden','semiannual',''],
+  ['irrigation-check','Vérifier le système d’arrosage','garden','seasonal','Au début de la période d’utilisation.'],
+  ['irrigation-winterize','Mettre hors gel le système d’arrosage','garden','yearly','À l’automne, avant les périodes de gel.'],
+  ['outdoor-drains','Nettoyer les évacuations extérieures','garden','semiannual',''],
+  ['mould-check','Rechercher les traces de moisissures','other','quarterly','Surveiller les pièces humides et traiter la cause de toute apparition.'],
+  ['walls-ceilings','Inspecter les murs et plafonds','other','semiannual',''],
+  ['floors-check','Vérifier l’état des revêtements de sol','other','semiannual',''],
+  ['doors-windows','Contrôler le fonctionnement des portes et fenêtres','other','semiannual',''],
+  ['exterior-seals','Vérifier les joints d’étanchéité extérieurs','other','semiannual',''],
+  ['pests-check','Rechercher les signes de nuisibles','other','quarterly',''],
+  ['first-aid-expiry','Vérifier les dates de péremption de la trousse de secours','safety','semiannual',''],
+  ['first-aid-stock','Vérifier le contenu de la trousse de secours','safety','semiannual',''],
+  ['safety-equipment','Contrôler les équipements de sécurité du logement','safety','semiannual',''],
+  ['maintenance-contracts','Vérifier les contrats et échéances d’entretien','other','yearly',''],
+  ['electric-meter','Relever le compteur d’électricité','other','monthly','Saisir le relevé dans la rubrique Relevés de compteurs.'],
+  ['gas-meter','Relever le compteur de gaz','other','monthly','Saisir le relevé dans la rubrique Relevés de compteurs.'],
+  ['water-meter','Relever le compteur d’eau','other','monthly','Saisir le relevé dans la rubrique Relevés de compteurs.'],
+  ['energy-bills','Vérifier les factures d’énergie','other','monthly',''],
+  ['home-insurance','Vérifier l’échéance de l’assurance habitation','other','yearly',''],
+  ['contracts-review','Faire le point sur les contrats d’entretien','other','yearly',''],
+  ['maintenance-budget','Faire le point sur le budget entretien','other','quarterly',''],
+  ['equipment-inventory','Mettre à jour l’inventaire des équipements','other','yearly',''],
+  ['warranties-review','Vérifier les garanties des équipements','other','yearly','']
+];
+function renderTaskLibrary() {
+  const roomOptions = [['','Aucune pièce associée'], ...equipmentRooms.map(room=>[room.id,room.name])];
+  const equipmentOptions = [['','Aucun équipement associé'], ...equipmentCache.map(item=>[item.id,item.name||'Équipement sans nom'])];
+  return `
+    <section class="task-library panel">
+      <div class="task-library-heading"><div><p class="eyebrow">BIBLIOTHÈQUE PRÉREMPLIE</p><h3>Choisir des tâches à ajouter</h3><p class="muted">Sélectionnez uniquement les tâches utiles à votre logement. Vous pourrez ensuite les modifier comme vos autres tâches.</p></div><span class="soft-tag">${taskLibrary.length} modèles</span></div>
+      <div class="task-library-controls">
+        <label class="form-field"><span>Rechercher</span><input type="search" data-library-search placeholder="Ex. VMC, fenêtres, chaudière…"></label>
+        <label class="form-field"><span>Catégorie</span><select data-library-category><option value="">Toutes les catégories</option>${taskCategories.map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}</select></label>
+        <label class="form-field"><span>Première échéance</span><input type="date" data-library-date value="${localDateString()}"></label>
+        <label class="form-field"><span>Pièce par défaut</span><select data-library-room>${roomOptions.map(([value,label])=>`<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join('')}</select></label>
+        <label class="form-field"><span>Équipement par défaut</span><select data-library-equipment>${equipmentOptions.map(([value,label])=>`<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join('')}</select></label>
+      </div>
+      <div class="task-library-list" data-library-list>
+        ${taskLibrary.map(([id,title,category,frequency,notes])=>`
+          <label class="task-library-row" data-library-row data-library-title="${escapeHtml(title.toLocaleLowerCase('fr'))}" data-library-category-value="${category}">
+            <input type="checkbox" data-library-id="${id}">
+            <span class="task-library-copy"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(taskCategoryLabel(category))}${notes?' · '+escapeHtml(notes):''}</small></span>
+            <select aria-label="Périodicité pour ${escapeHtml(title)}" data-library-frequency="${id}">${taskFrequencies.map(([value,label])=>`<option value="${value}" ${value===frequency?'selected':''}>${label}</option>`).join('')}</select>
+          </label>`).join('')}
+      </div>
+      <div class="task-library-footer"><span data-library-count>0 tâche sélectionnée</span><button class="primary-btn" type="button" data-action="add-library-tasks" disabled>Ajouter la sélection</button></div>
+      <p class="task-library-note">Les fréquences sont indicatives. Pour les appareils et interventions réglementées, respectez la notice et les obligations applicables. Les relevés de compteurs peuvent aussi être saisis dans leur rubrique dédiée.</p>
+      <p class="task-library-message" data-library-message role="status" aria-live="polite"></p>
+    </section>`;
+}
+function setupTaskLibrary() {
+  const host=document.querySelector('#page-body');
+  const list=host?.querySelector('[data-library-list]');
+  if(!list)return;
+  const search=host.querySelector('[data-library-search]');
+  const category=host.querySelector('[data-library-category]');
+  const count=host.querySelector('[data-library-count]');
+  const addButton=host.querySelector('[data-action="add-library-tasks"]');
+  const update=()=>{
+    const query=String(search?.value||'').trim().toLocaleLowerCase('fr');
+    const selectedCategory=category?.value||'';
+    list.querySelectorAll('[data-library-row]').forEach(row=>{
+      const visible=(!query||row.dataset.libraryTitle.includes(query)||row.textContent.toLocaleLowerCase('fr').includes(query))&&(!selectedCategory||row.dataset.libraryCategoryValue===selectedCategory);
+      row.hidden=!visible;
+    });
+    const selected=list.querySelectorAll('[data-library-id]:checked').length;
+    if(count)count.textContent=selected+' tâche(s) sélectionnée(s)';
+    if(addButton)addButton.disabled=selected===0;
+  };
+  search?.addEventListener('input',update);
+  category?.addEventListener('change',update);
+  list.addEventListener('change',event=>{if(event.target.matches('[data-library-id]'))update();});
+  update();
+}
+async function addSelectedLibraryTasks() {
+  const host=document.querySelector('#page-body');
+  const list=host?.querySelector('[data-library-list]');
+  const message=host?.querySelector('[data-library-message]');
+  const button=host?.querySelector('[data-action="add-library-tasks"]');
+  if(!list||!message||!button)return;
+  const selected=[...list.querySelectorAll('[data-library-id]:checked')];
+  if(!selected.length)return;
+  const startDate=host.querySelector('[data-library-date]')?.value||localDateString();
+  if(!startDate){message.textContent='Choisissez une première échéance.';return;}
+  const roomId=host.querySelector('[data-library-room]')?.value||'';
+  const equipmentId=host.querySelector('[data-library-equipment]')?.value||'';
+  const existing=new Set(taskCache.map(task=>String(task.title||'').trim().toLocaleLowerCase('fr')));
+  const batch=writeBatch(db);
+  const ref=collection(db,'households',currentSession.householdId,'tasks');
+  const stamp=serverTimestamp();
+  let added=0,duplicates=0;
+  selected.forEach(input=>{
+    const item=taskLibrary.find(entry=>entry[0]===input.dataset.libraryId);
+    if(!item)return;
+    const [,title,category,defaultFrequency,notes]=item;
+    const normalized=title.trim().toLocaleLowerCase('fr');
+    if(existing.has(normalized)){duplicates++;return;}
+    existing.add(normalized);
+    const frequency=host.querySelector('[data-library-frequency="'+item[0]+'"]')?.value||defaultFrequency;
+    const taskRef=doc(ref);
+    batch.set(taskRef,{title,category,frequency,lastDone:'',nextDue:startDate,status:'todo',priority:'normal',roomId,equipmentId,notes,history:[],source:'library',libraryId:item[0],createdAt:stamp,updatedAt:stamp,createdBy:currentSession.user?.uid||null,updatedBy:currentSession.user?.uid||null});
+    added++;
+  });
+  if(!added){message.textContent=duplicates?'Toutes les tâches sélectionnées existent déjà dans votre liste.':'Aucune tâche valide sélectionnée.';return;}
+  button.disabled=true;button.textContent='Ajout en cours…';message.textContent='Enregistrement des tâches sélectionnées…';
+  try {
+    await batch.commit();
+    await renderEntretien();
+    const result=document.querySelector('.task-library-message');
+    if(result)result.textContent=added+' tâche(s) ajoutée(s).'+(duplicates?' '+duplicates+' doublon(s) ignoré(s).':'');
+  } catch(error) {
+    message.textContent='Ajout impossible : '+error.message;
+    button.disabled=false;button.textContent='Ajouter la sélection';
+  }
+}
+
 function taskForm(task = {}) {
   const roomOptions = [['','Aucune pièce associée'], ...equipmentRooms.map(room => [room.id, room.name])];
   return `
@@ -627,6 +813,7 @@ async function renderEntretien() {
     const counts = {todo:taskCache.filter(t=>t.status!=='done').length, late:taskCache.filter(t=>t.status!=='done' && t.nextDue && t.nextDue < new Date().toISOString().slice(0,10)).length};
     host.innerHTML = `
       <section class="task-summary"><div><strong>${taskCache.length}</strong><span>${taskCache.length > 1 ? 'tâches planifiées' : 'tâche planifiée'}</span></div><div><strong>${counts.todo}</strong><span>à réaliser</span></div><div><strong>${counts.late}</strong><span>en retard</span></div></section>
+      ${renderTaskLibrary()}
       ${taskForm()}
       <section class="task-list-section"><div class="panel-heading"><div><p class="eyebrow">SUIVI DU LOGEMENT</p><h3>Vos tâches d’entretien</h3></div><span class="soft-tag">${taskCache.length} tâche(s)</span></div>
       ${taskCache.length ? `<div class="task-grid">${taskCache.map(task => `
@@ -640,6 +827,7 @@ async function renderEntretien() {
         </article>`).join('')}</div>` : '<div class="empty-tasks"><div class="empty-illustration">✓</div><h4>Aucune tâche planifiée</h4><p>Ajoutez votre première tâche d’entretien à l’aide du formulaire ci-dessus.</p></div>'}
       </section>`;
     host.querySelector('#task-form').addEventListener('submit',saveTask);
+    setupTaskLibrary();
   } catch(error) {
     host.innerHTML = `<section class="panel error-panel"><h3>Impossible de charger les tâches</h3><p>${escapeHtml(error.message)}</p><button class="secondary-btn" data-action="retry-tasks">Réessayer</button></section>`;
   }
@@ -901,6 +1089,7 @@ document.addEventListener('click', event => {
     if (action.dataset.action === 'retry-equipment') renderEquipements();
     if (['retry-meters','edit-meter-reading','delete-meter-reading','cancel-meter-edit'].includes(action.dataset.action)) handleMeterAction(action,currentSession);
     if (action.dataset.action === 'retry-tasks') renderEntretien();
+    if (action.dataset.action === 'add-library-tasks') addSelectedLibraryTasks();
     if (['retry-expenses','edit-expense','delete-expense','cancel-expense','pay-recurring-expense'].includes(action.dataset.action)) handleBudgetAction(action,currentSession);
     if (['retry-projects','edit-project','delete-project','cancel-project'].includes(action.dataset.action)) handleProjectAction(action,currentSession);
     if (['retry-documents','edit-document','delete-document','cancel-document-edit'].includes(action.dataset.action)) handleDocumentAction(action,currentSession);
