@@ -410,3 +410,17 @@
 .recurring-pay-btn{align-self:flex-start;margin-top:5px;padding:7px 10px;font-size:11px;white-space:normal}
 .recurring-expense-main{align-items:flex-start}
 @media(max-width:600px){.recurring-pay-btn{width:100%;text-align:center}.recurring-expense-card{align-items:flex-start}.recurring-expense-date{padding-top:2px}}
+
+
+/* Filtres de l'historique des dépenses */
+.expense-filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin:16px 0 10px}
+.expense-filters .form-field,.expense-custom-dates .form-field{min-width:0}
+.expense-filters .form-field>span,.expense-custom-dates .form-field>span{display:block;margin-bottom:6px;font-size:11px;font-weight:650;color:var(--muted)}
+.expense-filters input,.expense-filters select,.expense-custom-dates input{width:100%;min-width:0}
+.expense-custom-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0 12px}
+.expense-custom-dates[hidden]{display:none}
+.expense-filter-total{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;padding:13px 15px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.expense-filter-total span{font-size:12px;color:var(--muted)}
+.expense-filter-total strong{font-size:19px;font-weight:800}
+@media(max-width:680px){.expense-filters{grid-template-columns:1fr 1fr}.expense-filters .form-field:first-child{grid-column:1/-1}}
+@media(max-width:420px){.expense-filters,.expense-custom-dates{grid-template-columns:1fr}.expense-filters .form-field:first-child{grid-column:auto}.expense-filter-total{align-items:flex-start;flex-direction:column;gap:4px}}
