@@ -6,6 +6,7 @@ import { renderDocuments, handleDocumentAction } from './documents.js';
 import { renderJournal, handleJournalAction } from './journal.js';
 import { renderHousehold, handleHouseholdAction } from './household.js';
 import { renderDashboard, renderStatistics } from './insights.js';
+import { renderSettings, handleSettingsAction } from './settings.js';
 
 const modules = [
   { id: 'dashboard', label: 'Vue d’ensemble', icon: '⌂', group: 'home' },
@@ -696,7 +697,7 @@ async function saveLogement(event) {
 }
 function pageContent() {
   if (active === 'dashboard' || active === 'statistiques') return '';
-  if (active === 'logement' || active === 'pieces' || active === 'equipements' || active === 'entretien' || active === 'budget' || active === 'travaux' || active === 'documents' || active === 'journal' || active === 'foyer') return '';
+  if (active === 'logement' || active === 'pieces' || active === 'equipements' || active === 'entretien' || active === 'budget' || active === 'travaux' || active === 'documents' || active === 'journal' || active === 'foyer' || active === 'parametres') return '';
   const [title, description] = titles[active];
   const module = modules.find(m => m.id === active);
   return `<section class="module-intro"><div class="module-symbol">${module.icon}</div><div><p class="eyebrow">MODULE HOME MANAGER</p><h2>${title}</h2><p class="muted">${description}</p></div></section><section class="panel module-placeholder"><div class="empty-illustration">${module.icon}</div><h3>Votre espace ${title.toLowerCase()}</h3><p>Ce module sera développé dans une prochaine étape. Sa structure est déjà intégrée à Home Manager.</p><button class="secondary-btn" data-page="dashboard">Retour au tableau de bord</button></section>`;
@@ -740,6 +741,7 @@ export function renderApp(session) {
   if (active === 'documents') renderDocuments(currentSession);
   if (active === 'journal') renderJournal(currentSession);
   if (active === 'foyer') renderHousehold(currentSession);
+  if (active === 'parametres') document.querySelector('#page-body').innerHTML = renderSettings(currentSession);
   observeMobileForms();
 }
 
@@ -815,6 +817,7 @@ document.addEventListener('click', event => {
       applyTheme(current === 'dark' ? 'light' : current === 'light' ? 'system' : 'dark');
     }
     if (action.dataset.action === 'print-insights') { window.print(); }
+    if (action.dataset.action === 'export-household-backup') handleSettingsAction(action, currentSession);
     if (action.dataset.action === 'retry-insights') {
       if (active === 'statistiques') renderStatistics(currentSession);
       else renderDashboard(currentSession);
