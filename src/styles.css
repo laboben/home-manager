@@ -424,3 +424,40 @@
 .expense-filter-total strong{font-size:19px;font-weight:800}
 @media(max-width:680px){.expense-filters{grid-template-columns:1fr 1fr}.expense-filters .form-field:first-child{grid-column:1/-1}}
 @media(max-width:420px){.expense-filters,.expense-custom-dates{grid-template-columns:1fr}.expense-filters .form-field:first-child{grid-column:auto}.expense-filter-total{align-items:flex-start;flex-direction:column;gap:4px}}
+
+
+/* Budget prévisionnel annuel */
+.annual-budget-panel{margin-bottom:18px}
+.annual-budget-panel>.panel-heading{margin-bottom:14px}
+.annual-budget-panel>.panel-heading .muted{margin:5px 0 0;font-size:12px}
+.annual-budget-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 16px}
+.annual-budget-summary>div{display:grid;gap:5px;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);min-width:0}
+.annual-budget-summary span{font-size:11px;color:var(--muted)}
+.annual-budget-summary strong{font-size:19px;font-weight:800;overflow-wrap:anywhere}
+.annual-budget-summary>div.is-over strong{color:var(--danger,#c44747)}
+.annual-budget-months{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.annual-budget-month{display:grid;gap:8px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.annual-budget-month-heading,.annual-budget-values{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.annual-budget-month-heading strong{font-size:12px;text-transform:capitalize}
+.annual-budget-month-heading span{font-size:10px;font-weight:700;color:var(--green);text-align:right}
+.annual-budget-month.is-near .annual-budget-month-heading span{color:#b7791f}
+.annual-budget-month.is-over .annual-budget-month-heading span{color:var(--danger,#c44747)}
+.annual-budget-values{font-size:10px;color:var(--muted);flex-wrap:wrap}
+.annual-budget-values b{display:block;color:var(--text);font-size:12px}
+.annual-budget-month small{font-size:10px;color:var(--muted)}
+.annual-budget-month.is-near .monthly-budget-track i{background:#d69a42}
+.annual-budget-month.is-over .monthly-budget-track i{background:#c44747}
+.annual-budget-settings{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.annual-budget-settings>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);cursor:pointer;font-size:13px;font-weight:700}
+.annual-budget-settings>summary::-webkit-details-marker{display:none}
+.annual-budget-settings>summary::after{content:'＋';font-size:17px;color:var(--muted);margin-left:auto}
+.annual-budget-settings[open]>summary{border-radius:10px 10px 0 0}
+.annual-budget-settings[open]>summary::after{content:'−'}
+.annual-budget-settings>summary small{font-size:11px;font-weight:400;color:var(--muted)}
+.annual-budget-settings>form{padding:14px;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px}
+.annual-target-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.annual-target-field{min-width:0}
+.annual-target-field>span{display:block;margin-bottom:6px;font-size:11px;font-weight:650;color:var(--muted);text-transform:capitalize}
+.annual-target-field input{width:100%;min-width:0}
+@media(max-width:760px){.annual-budget-months{grid-template-columns:repeat(2,minmax(0,1fr))}.annual-target-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:480px){.annual-budget-summary{grid-template-columns:1fr}.annual-budget-months{grid-template-columns:1fr}.annual-target-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.annual-budget-settings>summary{align-items:flex-start;flex-wrap:wrap}.annual-budget-settings>summary small{width:100%;padding-left:22px}}
