@@ -10,6 +10,14 @@ const parseDate = value => {
   const d = value instanceof Date ? value : new Date(`${value}T12:00:00`);
   return Number.isNaN(d.getTime()) ? null : d;
 };
+const activityDate = value => {
+  if (!value) return null;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+  if (typeof value.toDate === 'function') return value.toDate();
+  if (typeof value === 'object' && typeof value.seconds === 'number') return new Date(value.seconds * 1000);
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
 const dateLabel = value => {
   const d = parseDate(value);
   return d ? new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'short',year:'numeric'}).format(d) : 'Date non définie';
@@ -123,6 +131,37 @@ function dashboardMarkup(data) {
   const spend12 = monthlyExpenses(data.expenses).reduce((s,x)=>s+x.amount,0);
   const recent = data.journal.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,4);
   const projects = data.projects.filter(x=>['planned','in_progress','paused'].includes(x.status)).slice(0,3);
+  const activityCutoff = new Date();
+  activityCutoff.setDate(activityCutoff.getDate()-30);
+  const activities = [];
+  data.tasks.forEach(task=>{
+    const history=Array.isArray(task.history)?task.history:[];
+    history.forEach(entry=>{
+      const at=activityDate(entry.date||entry.completedAt||entry.at);
+      if(at && at>=activityCutoff) activities.push({at,type:'Entretien terminé',title:task.title||'Tâche d’entretien',detail:entry.note||'Une intervention a été enregistrée',page:'entretien',id:task.id,icon:'✓'});
+    });
+    if(task.status==='done' && !history.length) {
+      const at=activityDate(task.lastDone||task.completedAt||task.updatedAt);
+      if(at && at>=activityCutoff) activities.push({at,type:'Échéance régularisée',title:task.title||'Tâche terminée',detail:'Tâche marquée comme terminée',page:'entretien',id:task.id,icon:'✓'});
+    }
+  });
+  data.expenses.forEach(expense=>{
+    const at=activityDate(expense.createdAt||expense.registeredAt||expense.date);
+    if(at && at>=activityCutoff) activities.push({at,type:'Dépense enregistrée',title:expense.title||'Dépense',detail:euro(expense.amount),page:'budget',id:expense.id,icon:'€'});
+  });
+  data.projects.forEach(project=>{
+    const at=activityDate(project.updatedAt||project.modifiedAt);
+    if(at && at>=activityCutoff) activities.push({at,type:'Projet mis à jour',title:project.title||'Projet',detail:projectLabels[project.status]||'Projet modifié',page:'travaux',id:project.id,icon:'⚒'});
+  });
+  data.journal.forEach(entry=>{
+    const at=activityDate(entry.date);
+    if(at && at>=activityCutoff) activities.push({at,type:'Journal de la maison',title:entry.title||'Événement',detail:entry.description||'Événement ajouté au journal',page:'journal',id:entry.id,icon:'•'});
+  });
+  activities.sort((a,b)=>b.at-a.at);
+  const recentActivities=activities.slice(0,5);
+  const activityMarkup=recentActivities.length
+    ? '<div class="dashboard-activity-list">'+recentActivities.map(item=>'<button type="button" class="dashboard-activity-row" data-overview-result data-page="'+item.page+'" '+(item.id?'data-overview-id="'+esc(item.id)+'"':'')+'><span class="dashboard-activity-icon">'+item.icon+'</span><span class="dashboard-activity-copy"><b>'+esc(item.title)+'</b><small>'+esc(item.type)+' · '+esc(item.detail)+'</small></span><time>'+esc(new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'short'}).format(item.at))+'</time></button>').join('')+'</div>'
+    : '<p class="chart-empty dashboard-activity-empty">Aucune activité enregistrée au cours des 30 derniers jours.</p>';
   return `
     <section class="dashboard-welcome"><div><p class="eyebrow">VOTRE ESPACE MAISON</p><h2>Bienvenue chez vous <span>✦</span></h2><p class="muted">Les informations essentielles de votre logement, actualisées depuis votre foyer.</p></div><div class="date-chip">${new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(now)}</div></section>
     <section class="dashboard-household-overview ${householdStatusClass}" aria-label="État général du foyer">
@@ -133,6 +172,10 @@ function dashboardMarkup(data) {
       ${actionMarkup}
       ${monthlyBudget > 0 ? '<div class="dashboard-overview-budget"><span>Budget mensuel utilisé</span><b>'+Math.round(budgetRatio*100)+' %</b><div class="dashboard-overview-track"><i style="width:'+Math.min(100,Math.max(0,budgetRatio*100))+'%"></i></div></div>' : ''}
       ${hasAlert ? '<p class="dashboard-overview-note">Quelques points nécessitent votre attention.</p>' : needsAttention ? '<p class="dashboard-overview-note">Votre foyer est globalement suivi, avec quelques échéances à anticiper.</p>' : '<p class="dashboard-overview-note">Aucune urgence détectée à partir des informations enregistrées.</p>'}
+    </section>
+    <section class="panel dashboard-activity-panel">
+      <div class="panel-heading"><div><p class="eyebrow">DERNIÈRES ÉVOLUTIONS</p><h3>Historique du foyer</h3></div><span class="soft-tag">30 derniers jours</span></div>
+      ${activityMarkup}
     </section>
     <section class="insight-grid">
       ${card('Pièces',data.rooms.length,area,'▦','pieces')}
