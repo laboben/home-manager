@@ -98,35 +98,39 @@ async function renderNotifications() {
   panel.innerHTML='<p class="notification-loading">Analyse des échéances…</p>';
   try {
     const base=['households',householdId];
-    const [taskSnap,equipmentSnap,documentSnap,expenseSnap,budgetSnap]=await Promise.all([
+    const [taskSnap,equipmentSnap,documentSnap,expenseSnap,budgetSnap,preferencesSnap]=await Promise.all([
       getDocs(collection(db,...base,'tasks')),
       getDocs(collection(db,...base,'equipment')),
       getDocs(collection(db,...base,'documents')),
       getDocs(collection(db,...base,'expenses')),
-      getDoc(doc(db,...base,'settings','monthlyBudgets'))
+      getDoc(doc(db,...base,'settings','monthlyBudgets')),
+      getDoc(doc(db,...base,'settings','notificationPreferences'))
     ]);
     if(requestId!==notificationRequestId||!document.querySelector('#notification-panel'))return;
+    const preferences=preferencesSnap.exists()?preferencesSnap.data():{};
+    const enabled=preferences.enabled!==false;
+    const leadDays=[7,15,30].includes(Number(preferences.leadDays))?Number(preferences.leadDays):30;
     const alerts=[];
-    taskSnap.docs.forEach(snapshot=>{
+    if(enabled&&preferences.tasks!==false)taskSnap.docs.forEach(snapshot=>{
       const item=snapshot.data(),days=dateDistance(item.nextDue);
-      if(item.status==='done'||days===null||days>7)return;
+      if(item.status==='done'||days===null||days>leadDays)return;
       alerts.push({kind:'task',page:'entretien',id:snapshot.id,level:days<0?'danger':days===0?'warning':'info',icon:'✓',title:item.title||'Tâche d’entretien',message:days<0?'En retard depuis le '+notificationDate(item.nextDue):days===0?'À réaliser aujourd’hui':'Échéance le '+notificationDate(item.nextDue),days});
     });
-    equipmentSnap.docs.forEach(snapshot=>{
+    if(enabled&&preferences.warranties!==false)equipmentSnap.docs.forEach(snapshot=>{
       const item=snapshot.data(),days=dateDistance(item.warrantyEnd);
-      if(days===null||days>30)return;
+      if(days===null||days>leadDays)return;
       alerts.push({kind:'warranty',page:'equipements',id:snapshot.id,level:days<0?'danger':'warning',icon:'⌘',title:item.name||'Équipement',message:days<0?'Garantie expirée le '+notificationDate(item.warrantyEnd):days===0?'Garantie expirant aujourd’hui':'Fin de garantie le '+notificationDate(item.warrantyEnd),days});
     });
-    documentSnap.docs.forEach(snapshot=>{
+    if(enabled&&preferences.documents!==false)documentSnap.docs.forEach(snapshot=>{
       const item=snapshot.data(),days=dateDistance(item.expiryDate);
-      if(days===null||days>30)return;
+      if(days===null||days>leadDays)return;
       alerts.push({kind:'document',page:'documents',id:snapshot.id,level:days<0?'danger':'warning',icon:'▧',title:item.title||'Document',message:days<0?'Document expiré le '+notificationDate(item.expiryDate):days===0?'Expire aujourd’hui':'Échéance le '+notificationDate(item.expiryDate),days});
     });
     const categoryLabels={housing:'Logement / crédit',energy:'Énergie / eau',insurance:'Assurances',taxes:'Impôts / taxes',maintenance:'Entretien / réparations',equipment:'Équipements / mobilier',works:'Travaux',subscriptions:'Abonnements',other:'Autres'};
     const limits=budgetSnap.exists()&&budgetSnap.data().limits&&typeof budgetSnap.data().limits==='object'?budgetSnap.data().limits:{};
     const month=localDateString().slice(0,7);
     const expenses=expenseSnap.docs.map(snapshot=>snapshot.data()).filter(item=>(item.date||'').slice(0,7)===month);
-    Object.entries(limits).forEach(([category,limit])=>{
+    if(enabled&&preferences.budgets!==false)Object.entries(limits).forEach(([category,limit])=>{
       const cap=Number(limit)||0;
       if(cap<=0)return;
       const spent=expenses.filter(item=>(item.category||'other')===category).reduce((sum,item)=>sum+(Number(item.amount)||0),0);
@@ -137,16 +141,18 @@ async function renderNotifications() {
     const severity={danger:0,warning:1,info:2};
     alerts.sort((a,b)=>severity[a.level]-severity[b.level]||a.days-b.days);
     const count=alerts.length;
-    if(badge){badge.textContent=count>99?'99+':String(count);badge.hidden=count===0;}
+    if(badge){badge.textContent=count>99?'99+':String(count);badge.hidden=!enabled||count===0;}
     const button=document.querySelector('#notification-button');
     if(button)button.setAttribute('aria-label',count+' notification(s)');
-    panel.innerHTML=count?'<div class="notification-panel-heading"><strong>Centre de notifications</strong><span>'+count+' alerte(s) active(s)</span></div>'+alerts.slice(0,20).map(item=>'<button type="button" class="notification-item '+item.level+'" data-notification-result data-page="'+item.page+'" '+(item.id?'data-notification-id="'+escapeHtml(item.id)+'"':'')+'><span class="notification-item-icon">'+item.icon+'</span><span class="notification-item-copy"><b>'+escapeHtml(item.title)+'</b><small>'+escapeHtml(item.message)+'</small></span><span class="notification-item-arrow">›</span></button>').join('')+(count>20?'<p class="notification-footer">20 premières alertes affichées.</p>':''):'<div class="notification-empty"><span>✓</span><strong>Tout est à jour</strong><p>Aucune échéance urgente ni aucun budget proche de sa limite.</p></div>';
+    panel.innerHTML=!enabled?'<div class="notification-empty"><span>◌</span><strong>Notifications désactivées</strong><p>Un administrateur peut les réactiver dans Paramètres.</p></div>':count?'<div class="notification-panel-heading"><strong>Centre de notifications</strong><span>'+count+' alerte(s) active(s)</span></div>'+alerts.slice(0,20).map(item=>'<button type="button" class="notification-item '+item.level+'" data-notification-result data-page="'+item.page+'" '+(item.id?'data-notification-id="'+escapeHtml(item.id)+'"':'')+'><span class="notification-item-icon">'+item.icon+'</span><span class="notification-item-copy"><b>'+escapeHtml(item.title)+'</b><small>'+escapeHtml(item.message)+'</small></span><span class="notification-item-arrow">›</span></button>').join('')+(count>20?'<p class="notification-footer">20 premières alertes affichées.</p>':''):'<div class="notification-empty"><span>✓</span><strong>Tout est à jour</strong><p>Aucune échéance urgente ni aucun budget proche de sa limite.</p></div>';
   } catch(error) {
     if(requestId!==notificationRequestId)return;
     panel.innerHTML='<p class="notification-error">Notifications indisponibles : '+escapeHtml(error.message)+'</p>';
     if(badge)badge.hidden=true;
   }
 }
+window.addEventListener('home-manager-notifications-refresh', () => renderNotifications());
+
 function renderGlobalSearchResults(query) {
   const panel=document.querySelector('#global-search-results');
   if(!panel)return;
