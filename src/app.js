@@ -824,6 +824,7 @@ document.addEventListener('click', event => {
     }
     if (action.dataset.action === 'print-insights') { window.print(); }
     if (action.dataset.action === 'export-household-backup') handleSettingsAction(action, currentSession);
+    if (action.dataset.action === 'restore-household-backup') handleSettingsAction(action, currentSession);
     if (action.dataset.action === 'retry-insights') {
       if (active === 'statistiques') renderStatistics(currentSession);
       else renderDashboard(currentSession);
