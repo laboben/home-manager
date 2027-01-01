@@ -394,3 +394,15 @@
 .monthly-budget-settings>summary small{font-size:11px;font-weight:400;color:var(--muted)}
 .monthly-budget-settings>form{padding:14px;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px}
 @media(max-width:480px){.monthly-budget-settings>summary{flex-wrap:wrap}.monthly-budget-settings>summary small{width:100%;padding-left:22px}}
+
+
+/* Recurring expense schedule */
+.recurring-expenses-panel{margin-bottom:18px}
+.recurring-expenses-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.recurring-expense-card{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 15px;border:1px solid var(--line);border-radius:11px;background:var(--surface-2);min-width:0}
+.recurring-expense-main{display:flex;flex-direction:column;gap:4px;min-width:0}
+.recurring-expense-main strong{font-size:13px;overflow-wrap:anywhere}
+.recurring-expense-main span,.recurring-expense-date small{font-size:11px;color:var(--muted)}
+.recurring-expense-date{display:flex;flex-direction:column;align-items:flex-end;gap:4px;white-space:nowrap}
+.recurring-expense-date b{font-size:12px}
+@media(max-width:600px){.recurring-expenses-list{grid-template-columns:1fr}.recurring-expense-card{padding:12px}}
