@@ -117,6 +117,7 @@ let householdHistoryPeriod='90';
 let householdHistoryType='all';
 let householdHistorySession=null;
 let householdHistorySearch='';
+let householdHistoryExportItems=[];
 function highlightHistoryText(value,query) {
   const safe=esc(value);
   const term=esc(String(query||'').trim());
@@ -138,13 +139,38 @@ export async function renderHouseholdHistory(session) {
     const activities=buildHouseholdActivities(data).filter(item=>(householdHistoryPeriod==='all'||item.at>=cutoff)&&(householdHistoryType==='all'||item.type===householdHistoryType));
     const query=householdHistorySearch.trim().toLocaleLowerCase('fr');
     const matches=activities.filter(item=>!query||[item.title,item.label,item.detail].join(' ').toLocaleLowerCase('fr').includes(query));
+    householdHistoryExportItems=matches;
     const options=[['all','Toutes les activités'],['entretien','Entretien'],['depense','Dépenses'],['projet','Projets'],['journal','Journal']];
     const rows=matches.length?matches.map(item=>'<button type="button" class="history-activity-row" data-overview-result data-page="'+item.page+'" '+(item.id?'data-overview-id="'+esc(item.id)+'"':'')+'><span class="history-activity-icon">'+item.icon+'</span><span class="history-activity-copy"><b>'+highlightHistoryText(item.title,householdHistorySearch.trim())+'</b><small>'+highlightHistoryText(item.label+' · '+item.detail,householdHistorySearch.trim())+'</small></span><time>'+esc(new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'short',year:'numeric'}).format(item.at))+'</time><span class="history-activity-arrow">›</span></button>').join(''):'<div class="history-empty"><strong>'+(query?'Aucun résultat pour cette recherche.':'Aucune activité pour ces filtres.')+'</strong><p>'+(query?'Essayez un autre mot-clé.':'Essayez une période plus large ou une autre catégorie.')+'</p></div>';
-    host.innerHTML='<section class="panel household-history-panel"><div class="panel-heading"><div><p class="eyebrow">SUIVI DU FOYER</p><h3>Historique des activités</h3><p class="muted">Retrouvez les événements enregistrés dans les différentes rubriques.</p></div><span class="soft-tag">'+activities.length+' activité(s)</span></div><div class="history-filters"><label><span>Période</span><select id="history-period"><option value="30" '+(householdHistoryPeriod==='30'?'selected':'')+'>30 derniers jours</option><option value="90" '+(householdHistoryPeriod==='90'?'selected':'')+'>90 derniers jours</option><option value="365" '+(householdHistoryPeriod==='365'?'selected':'')+'>12 derniers mois</option><option value="all" '+(householdHistoryPeriod==='all'?'selected':'')+'>Depuis le début</option></select></label><label><span>Type d’activité</span><select id="history-type">'+options.map(([value,label])=>'<option value="'+value+'" '+(householdHistoryType===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label></div><label class="history-search-field"><span>Rechercher dans l’historique</span><div class="history-search-input-wrap"><span aria-hidden="true">⌕</span><input id="history-search" type="search" value="'+esc(householdHistorySearch)+'" placeholder="Ex. facture, entretien, salle de bains…" autocomplete="off"></div></label><div class="history-activity-list">'+rows+'</div></section>';
+    host.innerHTML='<section class="panel household-history-panel"><div class="panel-heading"><div><p class="eyebrow">SUIVI DU FOYER</p><h3>Historique des activités</h3><p class="muted">Retrouvez les événements enregistrés dans les différentes rubriques.</p></div><div class="history-heading-side"><span class="soft-tag">'+matches.length+' / '+activities.length+' activité(s)</span><div class="history-export-actions"><button type="button" class="secondary-btn" data-action="export-history-csv">Exporter CSV</button><button type="button" class="secondary-btn" data-action="print-household-history">PDF / Imprimer</button></div></div></div><div class="history-filters"><label><span>Période</span><select id="history-period"><option value="30" '+(householdHistoryPeriod==='30'?'selected':'')+'>30 derniers jours</option><option value="90" '+(householdHistoryPeriod==='90'?'selected':'')+'>90 derniers jours</option><option value="365" '+(householdHistoryPeriod==='365'?'selected':'')+'>12 derniers mois</option><option value="all" '+(householdHistoryPeriod==='all'?'selected':'')+'>Depuis le début</option></select></label><label><span>Type d’activité</span><select id="history-type">'+options.map(([value,label])=>'<option value="'+value+'" '+(householdHistoryType===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label></div><label class="history-search-field"><span>Rechercher dans l’historique</span><div class="history-search-input-wrap"><span aria-hidden="true">⌕</span><input id="history-search" type="search" value="'+esc(householdHistorySearch)+'" placeholder="Ex. facture, entretien, salle de bains…" autocomplete="off"></div></label><div class="history-activity-list">'+rows+'</div></section>';
   } catch(error) {
     host.innerHTML='<section class="panel error-panel"><h3>Historique indisponible</h3><p>'+esc(error.message)+'</p><button class="secondary-btn" data-action="retry-household-history">Réessayer</button></section>';
   }
 }
+
+export function exportHouseholdHistoryCsv() {
+  const quote = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
+  const rows = [
+    ['Date','Type','Événement','Détail'],
+    ...householdHistoryExportItems.map(item => [
+      new Intl.DateTimeFormat('fr-FR').format(item.at),
+      item.label,
+      item.title,
+      item.detail
+    ])
+  ];
+  const csv = '\\uFEFF' + rows.map(row => row.map(quote).join(';')).join('\\r\\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'home-manager-historique-' + dateKey(new Date()) + '.csv';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 export function updateHouseholdHistorySearch(value) {
   householdHistorySearch=String(value||'');
   renderHouseholdHistory(householdHistorySession||{});
