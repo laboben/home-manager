@@ -5,7 +5,7 @@ import { renderProjects, handleProjectAction } from './projects.js';
 import { renderDocuments, handleDocumentAction } from './documents.js';
 import { renderJournal, handleJournalAction } from './journal.js';
 import { renderHousehold, handleHouseholdAction } from './household.js';
-import { renderDashboard, renderStatistics, renderHouseholdHistory, updateHouseholdHistoryFilter, updateHouseholdHistorySearch } from './insights.js';
+import { renderDashboard, renderStatistics, renderHouseholdHistory, updateHouseholdHistoryFilter, updateHouseholdHistorySearch, exportHouseholdHistoryCsv } from './insights.js';
 import { renderSettings, handleSettingsAction, handleSettingsFileChange, loadNotificationPreferences, saveNotificationPreferences, loadDashboardPreferences, saveDashboardPreferences, moveDashboardPreference } from './settings.js';
 
 const modules = [
@@ -862,6 +862,8 @@ document.addEventListener('click', event => {
       applyTheme(current === 'dark' ? 'light' : current === 'light' ? 'system' : 'dark');
     }
     if (action.dataset.action === 'print-insights') { window.print(); }
+    if (action.dataset.action === 'export-history-csv') exportHouseholdHistoryCsv();
+    if (action.dataset.action === 'print-household-history') { document.body.classList.add('printing-household-history'); window.print(); setTimeout(() => document.body.classList.remove('printing-household-history'), 1000); }
     if (action.dataset.action === 'export-household-backup') handleSettingsAction(action, currentSession);
     if (action.dataset.action === 'restore-household-backup') handleSettingsAction(action, currentSession);
     if (action.dataset.action === 'retry-household-history') renderHouseholdHistory(currentSession);
