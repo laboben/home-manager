@@ -566,6 +566,13 @@ export function renderApp(session) {
         <header class="topbar"><div class="topbar-left"><button class="icon-btn menu-btn" data-action="toggle-menu" aria-label="Ouvrir le menu">☰</button><span class="breadcrumb">Mon espace <b>/</b> ${titles[active][0]}</span></div><div class="topbar-actions"><span class="connection-label"><span class="status-dot"></span> Espace personnel</span><button class="theme-btn" data-action="theme" aria-label="Changer le thème">◐ <span>Thème</span></button><button class="avatar" data-page="foyer" aria-label="Membres du foyer">HM</button></div></header>
         <div class="page-content"><div class="page-heading"><div><h1>${titles[active][0]}</h1><p>${titles[active][1]}</p></div></div><div id="page-body">${pageContent()}</div><footer>Home Manager <span>·</span> Votre maison, simplement organisée.</footer></div>
       </main>
+      <nav class="mobile-bottom-nav" aria-label="Navigation rapide">
+        <button class="mobile-nav-link ${active === 'dashboard' ? 'active' : ''}" data-page="dashboard" type="button" aria-current="${active === 'dashboard' ? 'page' : 'false'}"><span class="mobile-nav-icon">⌂</span><span>Accueil</span></button>
+        <button class="mobile-nav-link ${active === 'entretien' ? 'active' : ''}" data-page="entretien" type="button" aria-current="${active === 'entretien' ? 'page' : 'false'}"><span class="mobile-nav-icon">✓</span><span>Entretien</span></button>
+        <button class="mobile-nav-link ${active === 'budget' ? 'active' : ''}" data-page="budget" type="button" aria-current="${active === 'budget' ? 'page' : 'false'}"><span class="mobile-nav-icon">€</span><span>Budget</span></button>
+        <button class="mobile-nav-link ${active === 'documents' ? 'active' : ''}" data-page="documents" type="button" aria-current="${active === 'documents' ? 'page' : 'false'}"><span class="mobile-nav-icon">▧</span><span>Documents</span></button>
+        <button class="mobile-nav-link mobile-nav-menu" data-action="toggle-menu" type="button" aria-label="Ouvrir toutes les rubriques"><span class="mobile-nav-icon">☰</span><span>Menu</span></button>
+      </nav>
     </div>`;
   const today = document.querySelector('#today');
   if (today) today.textContent = new Intl.DateTimeFormat('fr-FR', {weekday:'long', day:'numeric', month:'long', year:'numeric'}).format(new Date());
@@ -618,6 +625,7 @@ document.addEventListener('click', event => {
     event.preventDefault();
     active = page.dataset.page;
     sidebarOpen = false;
+    window.scrollTo(0, 0);
     renderApp();
   }
   if (action) {
