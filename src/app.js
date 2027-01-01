@@ -566,7 +566,7 @@ function taskDate(value) {
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('fr-FR').format(date);
 }
 function taskNextDate(lastDone, frequency) {
-  if (!lastDone || frequency === 'once') return '';
+  if (!lastDone || frequency === 'once' || frequency === 'after_use') return '';
   const date = new Date(`${lastDone}T12:00:00`);
   const days = {daily:1, weekly:7, monthly:30, quarterly:90, seasonal:90, semiannual:180, bimonthly:60, yearly:365, biennial:730, after_use:1}[frequency];
   if (!days) return '';
@@ -622,6 +622,7 @@ const taskLibrary = [
   ['ventilation-filters','Nettoyer ou remplacer les filtres de ventilation','heating','quarterly','Suivre la notice et les indicateurs d’encrassement.'],
   ['thermostat-check','Vérifier le thermostat','heating','semiannual','Vérifier les piles et la cohérence des réglages.'],
   ['check-taps-leaks','Vérifier les robinets et rechercher les fuites','plumbing','quarterly',''],
+  ['clean-siphons','Nettoyer les siphons des lavabos et éviers','plumbing','semiannual','Prévoir un récipient et remonter correctement les joints après nettoyage.'],
   ['check-hoses','Contrôler visuellement les flexibles d’alimentation','plumbing','semiannual','Rechercher craquelures, corrosion ou suintement.'],
   ['check-sanitary-seals','Contrôler les joints des sanitaires','plumbing','semiannual',''],
   ['descale-aerators','Détartrer les mousseurs de robinets','plumbing','semiannual',''],
