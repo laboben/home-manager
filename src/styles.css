@@ -962,3 +962,35 @@ p,small,strong,span,h1,h2,h3,h4,label{overflow-wrap:anywhere}
 .dashboard-activity-row time{flex:0 0 auto;color:var(--muted);font-size:10px;white-space:nowrap}
 .dashboard-activity-empty{margin:0;padding:12px 0}
 @media(max-width:520px){.dashboard-activity-panel{padding:14px}.dashboard-activity-row{gap:8px;padding:9px 5px}.dashboard-activity-icon{flex-basis:28px;width:28px;height:28px}.dashboard-activity-copy b{font-size:11px}.dashboard-activity-copy small{font-size:9px}.dashboard-activity-row time{font-size:9px}}
+
+
+/* Historique complet du foyer */
+.household-history-panel{padding:18px 20px}
+.household-history-panel .panel-heading{align-items:flex-start}
+.household-history-panel .panel-heading .muted{margin:7px 0 0;font-size:12px;line-height:1.5}
+.history-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;margin:16px 0;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.history-filters label{display:grid;gap:6px;min-width:0}
+.history-filters label span{font-size:11px;font-weight:700;color:var(--muted)}
+.history-filters select{width:100%;min-height:42px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);font:inherit;font-size:13px}
+.history-activity-list{display:grid;gap:2px}
+.history-activity-row{display:flex;align-items:center;gap:11px;width:100%;min-width:0;padding:12px 9px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--text);text-align:left;cursor:pointer}
+.history-activity-row:last-child{border-bottom:0}
+.history-activity-row:hover{background:var(--surface-2);border-radius:10px}
+.history-activity-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border-radius:11px;background:var(--surface-2);color:var(--accent-strong);font-size:17px;font-weight:700}
+.history-activity-copy{display:grid;gap:4px;flex:1;min-width:0}
+.history-activity-copy b{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.history-activity-copy small{font-size:11px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.history-activity-row time{flex:0 0 auto;color:var(--muted);font-size:11px;white-space:nowrap}
+.history-activity-arrow{color:var(--muted);font-size:20px}
+.history-empty{padding:30px 14px;text-align:center;border:1px dashed var(--line);border-radius:12px;background:var(--surface-2)}
+.history-empty strong{font-size:13px}
+.history-empty p{margin:6px 0 0;color:var(--muted);font-size:12px}
+@media(max-width:600px){
+  .household-history-panel{padding:14px}
+  .history-filters{grid-template-columns:1fr;gap:10px;padding:11px}
+  .history-activity-row{gap:8px;padding:11px 5px}
+  .history-activity-icon{flex-basis:31px;width:31px;height:31px}
+  .history-activity-copy b{font-size:12px}
+  .history-activity-copy small{font-size:10px}
+  .history-activity-row time{font-size:9px}
+}
