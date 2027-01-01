@@ -43,6 +43,35 @@ export function renderSettings(session = {}) {
       </label>
       <p class="settings-preference-note">Ce réglage est enregistré uniquement sur cet appareil. Il ne modifie pas l’apparence des autres membres du foyer.</p>
     </section>
+    <section class="panel settings-card" id="dashboard-preferences-card">
+      <div class="settings-card-heading"><span class="settings-card-icon">▦</span><div><h3>Mon tableau de bord</h3><p class="muted">Choisissez les rubriques visibles et leur ordre d’affichage.</p></div></div>
+      <form id="dashboard-preferences-form">
+        <div class="dashboard-preference-list">
+          <div class="dashboard-preference-row" data-dashboard-row="metrics">
+            <label class="settings-check-row"><input type="checkbox" name="show-metrics" checked><span><strong>Indicateurs clés</strong><small>Pièces, équipements, tâches et dépenses</small></span></label>
+            <div class="dashboard-order-actions"><button type="button" class="secondary-btn" data-dashboard-move="up" aria-label="Monter Indicateurs clés">↑</button><button type="button" class="secondary-btn" data-dashboard-move="down" aria-label="Descendre Indicateurs clés">↓</button></div>
+          </div><div class="dashboard-preference-row" data-dashboard-row="quick">
+            <label class="settings-check-row"><input type="checkbox" name="show-quick" checked><span><strong>Actions rapides</strong><small>Accès direct aux principales actions</small></span></label>
+            <div class="dashboard-order-actions"><button type="button" class="secondary-btn" data-dashboard-move="up" aria-label="Monter Actions rapides">↑</button><button type="button" class="secondary-btn" data-dashboard-move="down" aria-label="Descendre Actions rapides">↓</button></div>
+          </div><div class="dashboard-preference-row" data-dashboard-row="homeTasks">
+            <label class="settings-check-row"><input type="checkbox" name="show-homeTasks" checked><span><strong>Logement et prochaines échéances</strong><small>Fiche logement et tâches à venir</small></span></label>
+            <div class="dashboard-order-actions"><button type="button" class="secondary-btn" data-dashboard-move="up" aria-label="Monter Logement et prochaines échéances">↑</button><button type="button" class="secondary-btn" data-dashboard-move="down" aria-label="Descendre Logement et prochaines échéances">↓</button></div>
+          </div><div class="dashboard-preference-row" data-dashboard-row="budgetProjects">
+            <label class="settings-check-row"><input type="checkbox" name="show-budgetProjects" checked><span><strong>Budget et projets</strong><small>Dépenses sur 12 mois et projets à suivre</small></span></label>
+            <div class="dashboard-order-actions"><button type="button" class="secondary-btn" data-dashboard-move="up" aria-label="Monter Budget et projets">↑</button><button type="button" class="secondary-btn" data-dashboard-move="down" aria-label="Descendre Budget et projets">↓</button></div>
+          </div><div class="dashboard-preference-row" data-dashboard-row="deadlines">
+            <label class="settings-check-row"><input type="checkbox" name="show-deadlines" checked><span><strong>Garanties et documents</strong><small>Échéances des équipements et documents</small></span></label>
+            <div class="dashboard-order-actions"><button type="button" class="secondary-btn" data-dashboard-move="up" aria-label="Monter Garanties et documents">↑</button><button type="button" class="secondary-btn" data-dashboard-move="down" aria-label="Descendre Garanties et documents">↓</button></div>
+          </div><div class="dashboard-preference-row" data-dashboard-row="journal">
+            <label class="settings-check-row"><input type="checkbox" name="show-journal" checked><span><strong>Activités récentes</strong><small>Derniers événements du journal</small></span></label>
+            <div class="dashboard-order-actions"><button type="button" class="secondary-btn" data-dashboard-move="up" aria-label="Monter Activités récentes">↑</button><button type="button" class="secondary-btn" data-dashboard-move="down" aria-label="Descendre Activités récentes">↓</button></div>
+          </div>
+        </div>
+        <p class="settings-preference-note">Ces préférences sont personnelles et enregistrées sur cet appareil, pour ce compte uniquement.</p>
+        <button class="primary-btn settings-save-preferences" type="submit">Enregistrer mon tableau de bord</button>
+        <p id="dashboard-preferences-status" class="settings-status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
     <section class="panel settings-card" id="notification-preferences-card">
       <div class="settings-card-heading"><span class="settings-card-icon">♧</span><div><h3>Centre de notifications</h3><p class="muted">Choisissez les alertes affichées à tous les membres du foyer.</p></div></div>
       <form id="notification-preferences-form" class="notification-preferences-form">
@@ -246,5 +275,54 @@ export async function saveNotificationPreferences(form, session = {}) {
     if (status) status.textContent = 'Échec de l’enregistrement : ' + error.message;
   } finally {
     if (button) { button.disabled = false; button.textContent = 'Enregistrer les préférences'; }
+  }
+}
+
+const dashboardSections = ['metrics','quick','homeTasks','budgetProjects','deadlines','journal'];
+function dashboardPreferenceKey(session) { return 'hm-dashboard-' + String(session.user?.uid || 'guest'); }
+export function loadDashboardPreferences(session = {}) {
+  const form = document.querySelector('#dashboard-preferences-form');
+  if (!form) return;
+  let prefs = {};
+  try { prefs = JSON.parse(localStorage.getItem(dashboardPreferenceKey(session)) || '{}') || {}; } catch {}
+  const visible = prefs.visible || {};
+  dashboardSections.forEach(id => {
+    const input = form.elements.namedItem('show-' + id);
+    if (input) input.checked = visible[id] !== false;
+  });
+  const order = Array.isArray(prefs.order) ? prefs.order.filter(id => dashboardSections.includes(id)) : [];
+  const normalized = [...order, ...dashboardSections.filter(id => !order.includes(id))];
+  const list = form.querySelector('.dashboard-preference-list');
+  normalized.forEach(id => { const row = list?.querySelector('[data-dashboard-row="' + id + '"]'); if (row) list.appendChild(row); });
+  updateDashboardMoveButtons(form);
+}
+function updateDashboardMoveButtons(form) {
+  const rows = [...form.querySelectorAll('[data-dashboard-row]')];
+  rows.forEach((row,index) => {
+    const up = row.querySelector('[data-dashboard-move="up"]');
+    const down = row.querySelector('[data-dashboard-move="down"]');
+    if (up) up.disabled = index === 0;
+    if (down) down.disabled = index === rows.length - 1;
+  });
+}
+export function moveDashboardPreference(button) {
+  const row = button.closest('[data-dashboard-row]');
+  const form = button.closest('#dashboard-preferences-form');
+  if (!row || !form) return;
+  if (button.dataset.dashboardMove === 'up' && row.previousElementSibling) row.parentNode.insertBefore(row,row.previousElementSibling);
+  if (button.dataset.dashboardMove === 'down' && row.nextElementSibling) row.parentNode.insertBefore(row.nextElementSibling,row);
+  updateDashboardMoveButtons(form);
+}
+export function saveDashboardPreferences(form, session = {}) {
+  const status = document.querySelector('#dashboard-preferences-status');
+  const visible = {};
+  dashboardSections.forEach(id => { visible[id] = Boolean(form.elements.namedItem('show-' + id)?.checked); });
+  const order = [...form.querySelectorAll('[data-dashboard-row]')].map(row => row.dataset.dashboardRow);
+  try {
+    localStorage.setItem(dashboardPreferenceKey(session), JSON.stringify({visible,order}));
+    if (status) status.textContent = 'Votre tableau de bord a été personnalisé.';
+    window.dispatchEvent(new CustomEvent('home-manager-dashboard-preferences-changed'));
+  } catch (error) {
+    if (status) status.textContent = 'Impossible d’enregistrer ces préférences : ' + error.message;
   }
 }
