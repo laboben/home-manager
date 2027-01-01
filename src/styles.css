@@ -612,3 +612,27 @@ p,small,strong,span,h1,h2,h3,h4,label{overflow-wrap:anywhere}
   .room-card,.equipment-card,.document-card,.journal-card,.task-card,.project-card{gap:9px}
   .project-dates,.project-budget,.task-meta,.equipment-meta,.document-meta{row-gap:5px}
 }
+
+
+/* Grandes sections repliables : réduire la hauteur initiale des pages */
+.mobile-section-details{margin:12px 0 16px;min-width:0}
+.mobile-section-details>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:12px 14px;border:1px solid var(--line);border-radius:11px;background:var(--surface-2);color:var(--text);font-size:13px;font-weight:700;cursor:pointer;list-style:none}
+.mobile-section-details>summary::-webkit-details-marker{display:none}
+.mobile-section-details>summary::after{content:'＋';flex:0 0 auto;color:var(--muted);font-size:18px;font-weight:500}
+.mobile-section-details[open]>summary{margin-bottom:12px;border-radius:11px 11px 0 0}
+.mobile-section-details[open]>summary::after{content:'−'}
+.mobile-section-details>section{margin-top:0}
+.mobile-section-details .stats-chart-grid{margin-top:0}
+@media(max-width:700px){
+  .mobile-section-details{margin:9px 0 13px}
+  .mobile-section-details>summary{min-height:48px;padding:12px;font-size:13px}
+  .mobile-section-details[open]>summary{margin-bottom:9px}
+  .mobile-section-details .annual-budget-months,.mobile-section-details .annual-category-grid{gap:8px}
+}
+@media(min-width:701px){
+  .mobile-section-details>summary{min-height:40px}
+}
+@media print{
+  .mobile-section-details>summary{display:none!important}
+  .mobile-section-details:not([open])>*:not(summary){display:block!important}
+}
