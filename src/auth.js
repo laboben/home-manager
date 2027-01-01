@@ -80,9 +80,9 @@ async function acceptInvitation(user, token) {
   if (!['member','reader'].includes(data.role)) throw new Error('Le rôle de cette invitation est invalide.');
   const batch = writeBatch(db);
   batch.set(doc(db,'households',householdId,'members',user.uid), {
-    uid:user.uid,email:user.email,role:data.role,joinedAt:serverTimestamp()
+    uid:user.uid,email:user.email,role:data.role,invitationId:token,joinedAt:serverTimestamp()
   });
-  batch.set(doc(db,'users',user.uid), {email:user.email,householdId,createdAt:serverTimestamp()});
+  batch.set(doc(db,'users',user.uid), {email:user.email,householdId,invitationId:token,createdAt:serverTimestamp()});
   batch.delete(invitationRef);
   await batch.commit();
 }
