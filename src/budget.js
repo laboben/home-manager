@@ -9,6 +9,41 @@ const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c =>
 const euro = value => new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(Number(value)||0);
 const dateLabel = value => value ? new Intl.DateTimeFormat('fr-FR').format(new Date(value+'T12:00:00')) : '—';
 const options = (list, selected) => list.map(pair => '<option value="'+pair[0]+'" '+(selected===pair[0]?'selected':'')+'>'+pair[1]+'</option>').join('');
+function addMonthsClamped(date, months) {
+  const day=date.getDate(), target=new Date(date.getFullYear(),date.getMonth()+months,1,12);
+  const lastDay=new Date(target.getFullYear(),target.getMonth()+1,0,12).getDate();
+  target.setDate(Math.min(day,lastDay));
+  return target;
+}
+function nextRecurrenceDate(item) {
+  if(!item.date||item.recurrence==='once')return null;
+  const anchor=new Date(item.date+'T12:00:00');
+  if(Number.isNaN(anchor.getTime()))return null;
+  const step=item.recurrence==='monthly'?1:item.recurrence==='quarterly'?3:item.recurrence==='yearly'?12:0;
+  if(!step)return null;
+  const today=new Date();today.setHours(0,0,0,0);
+  let next=addMonthsClamped(anchor,step),guard=0;
+  while(next<today&&guard++<240)next=addMonthsClamped(next,step);
+  return next;
+}
+function recurringExpensesMarkup() {
+  const latest=new Map();
+  items.filter(x=>x.recurrence&&x.recurrence!=='once'&&x.date).forEach(item=>{
+    const key=[String(item.title||'').trim().toLocaleLowerCase('fr'),item.category||'other',item.recurrence].join('|');
+    const previous=latest.get(key);
+    if(!previous||String(item.date)>String(previous.date))latest.set(key,item);
+  });
+  const upcoming=[...latest.values()].map(item=>({...item,nextDate:nextRecurrenceDate(item)}))
+    .filter(item=>item.nextDate)
+    .sort((a,b)=>a.nextDate-b.nextDate).slice(0,6);
+  const cards=upcoming.map(item=>{
+    const delta=Math.round((new Date(item.nextDate.getFullYear(),item.nextDate.getMonth(),item.nextDate.getDate())-new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()))/86400000);
+    const when=delta===0?'Aujourd’hui':delta===1?'Demain':delta<0?'En retard':'Dans '+delta+' jours';
+    const frequency={monthly:'Mensuelle',quarterly:'Trimestrielle',yearly:'Annuelle'}[item.recurrence]||'Récurrente';
+    return '<article class="recurring-expense-card"><div class="recurring-expense-main"><strong>'+esc(item.title)+'</strong><span>'+esc(frequency)+' · '+euro(item.amount)+'</span></div><div class="recurring-expense-date"><b>'+dateLabel(item.nextDate.getFullYear()+'-'+String(item.nextDate.getMonth()+1).padStart(2,'0')+'-'+String(item.nextDate.getDate()).padStart(2,'0'))+'</b><small>'+when+'</small></div></article>';
+  }).join('');
+  return '<section class="panel recurring-expenses-panel"><div class="panel-heading"><div><p class="eyebrow">À ANTICIPER</p><h3>Prochaines échéances récurrentes</h3><p class="muted">Estimations calculées à partir de la date de la dernière dépense enregistrée.</p></div></div>'+(cards?'<div class="recurring-expenses-list">'+cards+'</div>':'<p class="budget-empty-note">Aucune dépense récurrente. Choisissez une fréquence mensuelle, trimestrielle ou annuelle lors de l’enregistrement d’une dépense.</p>')+'</section>';
+}
 function monthlyBudgetMarkup(limits, session) {
   const now=new Date(), month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
   const spent=Object.fromEntries(categories.map(([key])=>[key,items.filter(x=>(x.date||'').slice(0,7)===month&&(x.category||'other')===key).reduce((sum,x)=>sum+(Number(x.amount)||0),0)]));
@@ -51,7 +86,7 @@ export async function renderBudget(session) {
     const now=new Date(), month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0'), year=String(now.getFullYear());
     const totalMonth=items.filter(x=>(x.date||'').slice(0,7)===month).reduce((s,x)=>s+(Number(x.amount)||0),0);
     const totalYear=items.filter(x=>(x.date||'').startsWith(year)).reduce((s,x)=>s+(Number(x.amount)||0),0);
-    host.innerHTML=monthlyBudgetMarkup(budgetLimits,session)+'<section class="expense-summary"><div><strong>'+euro(totalMonth)+'</strong><span>Dépenses du mois</span></div><div><strong>'+euro(totalYear)+'</strong><span>Dépenses de l’année</span></div><div><strong>'+items.length+'</strong><span>Dépenses enregistrées</span></div></section>'+form({})+
+    host.innerHTML=monthlyBudgetMarkup(budgetLimits,session)+recurringExpensesMarkup()+'<section class="expense-summary"><div><strong>'+euro(totalMonth)+'</strong><span>Dépenses du mois</span></div><div><strong>'+euro(totalYear)+'</strong><span>Dépenses de l’année</span></div><div><strong>'+items.length+'</strong><span>Dépenses enregistrées</span></div></section>'+form({})+
       '<section class="expense-list-section"><div class="panel-heading"><div><p class="eyebrow">HISTORIQUE</p><h3>Vos dépenses</h3></div><span class="soft-tag">'+items.length+' opération(s)</span></div>'+
       (items.length?'<div class="expense-table-wrap"><table class="expense-table"><thead><tr><th>Date</th><th>Dépense</th><th>Catégorie</th><th>Paiement</th><th class="amount-cell">Montant</th><th>Actions</th></tr></thead><tbody>'+
       items.map(x=>'<tr><td>'+dateLabel(x.date)+'</td><td><strong>'+esc(x.title)+'</strong>'+(x.notes?'<small>'+esc(x.notes)+'</small>':'')+'</td><td>'+esc((categories.find(c=>c[0]===x.category)||categories[8])[1])+'</td><td>'+esc((methods.find(m=>m[0]===x.paymentMethod)||methods[5])[1])+'</td><td class="amount-cell">'+euro(x.amount)+'</td><td><div class="expense-actions"><button class="secondary-btn" type="button" data-action="edit-expense" data-id="'+esc(x.id)+'">Modifier</button><button class="danger-btn" type="button" data-action="delete-expense" data-id="'+esc(x.id)+'">Supprimer</button></div></td></tr>').join('')+
