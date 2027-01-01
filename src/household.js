@@ -106,7 +106,8 @@ document.addEventListener('submit', async event => {
       email, role, createdBy: session.user.uid, createdAt: serverTimestamp()
     });
     const url = new URL(window.location.href);
-    url.searchParams.set('invitation', ref.id);\n    url.searchParams.set('household', session.householdId);
+    url.searchParams.set('invitation', ref.id);
+    url.searchParams.set('household', session.householdId);
     result.innerHTML = `<div class="invite-link-box"><p>Invitation créée pour <b>${escapeHtml(email)}</b>.</p><input id="generated-invite-link" readonly value="${escapeHtml(url.toString())}"><button type="button" class="secondary-btn" data-action="copy-invite-link">Copier le lien</button><p class="muted">Envoyez ce lien à la personne invitée. Il est nominatif et ne peut être utilisé que par cette adresse vérifiée.</p></div>`;
     message.textContent = 'Lien prêt à être envoyé.'; message.className = 'auth-message success';
     form.reset();
