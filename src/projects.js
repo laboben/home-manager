@@ -32,7 +32,7 @@ function projectCard(item) {
     '<div class="project-dates"><span>Début : '+dateLabel(item.startDate)+'</span><span>Fin : '+dateLabel(item.endDate)+'</span></div>'+
     '<div class="project-budget"><div><span>Budget prévu</span><strong>'+euro(budget)+'</strong></div><div><span>Dépensé</span><strong>'+euro(spent)+'</strong></div><div><span>'+(remaining>=0?'Restant':'Dépassement')+'</span><strong class="'+(remaining<0?'over-budget':'')+'">'+euro(Math.abs(remaining))+'</strong></div></div>'+
     (budget>0?'<div class="project-progress"><div><span>Consommation du budget</span><b>'+percent+' %</b></div><div class="progress-track"><span style="width:'+percent+'%"></span></div></div>':'')+
-    (item.notes?'<p class="project-notes">'+esc(item.notes)+'</p>':'')+
+    (item.notes?'<details class="mobile-card-details"><summary>Voir les notes du projet</summary><p class="project-notes">'+esc(item.notes)+'</p></details>':'')+
     '<div class="project-card-actions"><button class="secondary-btn" type="button" data-action="edit-project" data-id="'+esc(item.id)+'">Modifier</button><button class="danger-btn" type="button" data-action="delete-project" data-id="'+esc(item.id)+'">Supprimer</button></div></article>';
 }
 export async function renderProjects(session) {
