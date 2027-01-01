@@ -1,4 +1,4 @@
-import { addDoc, collection, deleteDoc, doc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDocs, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from './firebase.js';
 
 let membersCache = [];
@@ -22,7 +22,7 @@ function memberCard(member, session) {
     <div class="member-avatar">${escapeHtml((member.email || member.uid || '?').slice(0,1).toUpperCase())}</div>
     <div class="member-main"><h4>${escapeHtml(member.email || 'Adresse e-mail indisponible')}${isSelf ? ' <span class="member-you">(vous)</span>' : ''}</h4><p>Depuis le ${escapeHtml(joinedDate(member.joinedAt))}</p></div>
     <div class="member-role"><span class="role-pill role-${escapeHtml(member.role)}">${escapeHtml(roleLabel(member.role))}</span>
-      ${canManage ? `<label class="member-role-select"><span>Modifier le rôle</span><select data-member-role="${escapeHtml(member.uid)}"><option value="admin" ${member.role==='admin'?'selected':''}>Administrateur</option><option value="member" ${member.role==='member'?'selected':''}>Membre</option><option value="reader" ${member.role==='reader'?'selected':''}>Lecteur</option></select></label><div class="member-actions"><button class="secondary-btn" data-action="save-member-role" data-member-id="${escapeHtml(member.uid)}">Enregistrer</button><button class="danger-btn" data-action="remove-member" data-member-id="${escapeHtml(member.uid)}">Retirer</button></div>` : ''}
+      ${canManage ? `<label class="member-role-select"><span>Modifier le rôle</span><select data-member-role="${escapeHtml(member.uid)}"><option value="admin" ${member.role==='admin'?'selected':''}>Administrateur</option><option value="member" ${member.role==='member'?'selected':''}>Membre</option><option value="reader" ${member.role==='reader'?'selected':''}>Lecteur</option></select></label><div class="member-actions"><button class="secondary-btn" data-action="save-member-role" data-member-id="${escapeHtml(member.uid)}">Enregistrer</button><button class="danger-btn" data-action="remove-member" data-member-id="${escapeHtml(member.uid)}">Supprimer du foyer</button></div>` : ''}
     </div>
   </article>`;
 }
@@ -78,9 +78,12 @@ export async function handleHouseholdAction(action, session) {
     if (member.role === 'admin' && membersCache.filter(item => item.role === 'admin').length <= 1) {
       return alert('Le foyer doit conserver au moins un administrateur.');
     }
-    if (!confirm(`Retirer ${member.email || 'ce membre'} du foyer ? Cette personne perdra l’accès aux données partagées.`)) return;
+    if (!confirm(`Supprimer ${member.email || 'ce membre'} du foyer ? Cette personne perdra immédiatement l’accès aux données partagées. Son compte Home Manager ne sera pas supprimé.`)) return;
     try {
-      await deleteDoc(doc(db,'households',session.householdId,'members',memberId));
+      const batch = writeBatch(db);
+      batch.delete(doc(db,'households',session.householdId,'members',memberId));
+      batch.update(doc(db,'users',memberId),{householdId:null,removedAt:serverTimestamp()});
+      await batch.commit();
       await renderHousehold(session);
     } catch (error) { alert(`Suppression du membre impossible : ${error.message}`); }
   }
