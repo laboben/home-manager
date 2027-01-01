@@ -51,6 +51,8 @@ let globalSearchData = null;
 let globalSearchPromise = null;
 let pendingSearchTarget = null;
 let globalSearchClickBound = false;
+let notificationRequestId = 0;
+let notificationsOpen = false;
 
 function normalizeSearch(value) {
   return String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('fr');
@@ -70,6 +72,78 @@ async function loadGlobalSearchData() {
   })).then(groups => { globalSearchData=groups.flat(); return globalSearchData; })
     .catch(error => { globalSearchPromise=null; throw error; });
   return globalSearchPromise;
+}
+function localDateString(date = new Date()) {
+  return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
+}
+function dateDistance(value) {
+  if(!value)return null;
+  const parsed=new Date(String(value)+'T12:00:00');
+  if(Number.isNaN(parsed.getTime()))return null;
+  const today=new Date();today.setHours(12,0,0,0);
+  return Math.round((parsed-today)/86400000);
+}
+function notificationDate(value) {
+  if(!value)return '';
+  const date=new Date(String(value)+'T12:00:00');
+  return Number.isNaN(date.getTime())?String(value):new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'short',year:'numeric'}).format(date);
+}
+async function renderNotifications() {
+  const requestId=++notificationRequestId;
+  const householdId=currentSession.householdId;
+  const panel=document.querySelector('#notification-panel');
+  const badge=document.querySelector('#notification-count');
+  if(!panel||!householdId)return;
+  panel.innerHTML='<p class="notification-loading">Analyse des échéances…</p>';
+  try {
+    const base=['households',householdId];
+    const [taskSnap,equipmentSnap,documentSnap,expenseSnap,budgetSnap]=await Promise.all([
+      getDocs(collection(db,...base,'tasks')),
+      getDocs(collection(db,...base,'equipment')),
+      getDocs(collection(db,...base,'documents')),
+      getDocs(collection(db,...base,'expenses')),
+      getDoc(doc(db,...base,'settings','monthlyBudgets'))
+    ]);
+    if(requestId!==notificationRequestId||!document.querySelector('#notification-panel'))return;
+    const alerts=[];
+    taskSnap.docs.forEach(snapshot=>{
+      const item=snapshot.data(),days=dateDistance(item.nextDue);
+      if(item.status==='done'||days===null||days>7)return;
+      alerts.push({kind:'task',page:'entretien',id:snapshot.id,level:days<0?'danger':days===0?'warning':'info',icon:'✓',title:item.title||'Tâche d’entretien',message:days<0?'En retard depuis le '+notificationDate(item.nextDue):days===0?'À réaliser aujourd’hui':'Échéance le '+notificationDate(item.nextDue),days});
+    });
+    equipmentSnap.docs.forEach(snapshot=>{
+      const item=snapshot.data(),days=dateDistance(item.warrantyEnd);
+      if(days===null||days>30)return;
+      alerts.push({kind:'warranty',page:'equipements',id:snapshot.id,level:days<0?'danger':'warning',icon:'⌘',title:item.name||'Équipement',message:days<0?'Garantie expirée le '+notificationDate(item.warrantyEnd):days===0?'Garantie expirant aujourd’hui':'Fin de garantie le '+notificationDate(item.warrantyEnd),days});
+    });
+    documentSnap.docs.forEach(snapshot=>{
+      const item=snapshot.data(),days=dateDistance(item.expiryDate);
+      if(days===null||days>30)return;
+      alerts.push({kind:'document',page:'documents',id:snapshot.id,level:days<0?'danger':'warning',icon:'▧',title:item.title||'Document',message:days<0?'Document expiré le '+notificationDate(item.expiryDate):days===0?'Expire aujourd’hui':'Échéance le '+notificationDate(item.expiryDate),days});
+    });
+    const categoryLabels={housing:'Logement / crédit',energy:'Énergie / eau',insurance:'Assurances',taxes:'Impôts / taxes',maintenance:'Entretien / réparations',equipment:'Équipements / mobilier',works:'Travaux',subscriptions:'Abonnements',other:'Autres'};
+    const limits=budgetSnap.exists()&&budgetSnap.data().limits&&typeof budgetSnap.data().limits==='object'?budgetSnap.data().limits:{};
+    const month=localDateString().slice(0,7);
+    const expenses=expenseSnap.docs.map(snapshot=>snapshot.data()).filter(item=>(item.date||'').slice(0,7)===month);
+    Object.entries(limits).forEach(([category,limit])=>{
+      const cap=Number(limit)||0;
+      if(cap<=0)return;
+      const spent=expenses.filter(item=>(item.category||'other')===category).reduce((sum,item)=>sum+(Number(item.amount)||0),0);
+      const ratio=spent/cap;
+      if(ratio<.8)return;
+      alerts.push({kind:'budget',page:'budget',level:ratio>=1?'danger':'warning',icon:'€',title:categoryLabels[category]||'Budget mensuel',message:Math.round(ratio)+' % du plafond atteint · '+new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(spent)+' / '+new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(cap),days:999});
+    });
+    alerts.sort((a,b)=>({danger:0,warning:1,info:2}[a.level]-({danger:0,warning:1,info:2}[b.level])||a.days-b.days);
+    const count=alerts.length;
+    if(badge){badge.textContent=count>99?'99+':String(count);badge.hidden=count===0;}
+    const button=document.querySelector('#notification-button');
+    if(button)button.setAttribute('aria-label',count+' notification(s)');
+    panel.innerHTML=count?'<div class="notification-panel-heading"><strong>Centre de notifications</strong><span>'+count+' alerte(s) active(s)</span></div>'+alerts.slice(0,20).map(item=>'<button type="button" class="notification-item '+item.level+'" data-page="'+item.page+'" '+(item.id?'data-notification-id="'+escapeHtml(item.id)+'"':'')+'><span class="notification-item-icon">'+item.icon+'</span><span class="notification-item-copy"><b>'+escapeHtml(item.title)+'</b><small>'+escapeHtml(item.message)+'</small></span><span class="notification-item-arrow">›</span></button>').join('')+(count>20?'<p class="notification-footer">20 premières alertes affichées.</p>':''):'<div class="notification-empty"><span>✓</span><strong>Tout est à jour</strong><p>Aucune échéance urgente ni aucun budget proche de sa limite.</p></div>';
+  } catch(error) {
+    if(requestId!==notificationRequestId)return;
+    panel.innerHTML='<p class="notification-error">Notifications indisponibles : '+escapeHtml(error.message)+'</p>';
+    if(badge)badge.hidden=true;
+  }
 }
 function renderGlobalSearchResults(query) {
   const panel=document.querySelector('#global-search-results');
@@ -639,7 +713,7 @@ export function renderApp(session) {
       </aside>
       <div class="sidebar-backdrop ${sidebarOpen ? 'visible' : ''}" data-action="close-menu"></div>
       <main class="main-area">
-        <header class="topbar"><div class="topbar-left"><button class="icon-btn menu-btn" data-action="toggle-menu" aria-label="Ouvrir le menu">☰</button><span class="breadcrumb">Mon espace <b>/</b> ${titles[active][0]}</span></div><div class="topbar-actions"><label class="global-search-wrap"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Rechercher…" autocomplete="off" aria-label="Rechercher dans Home Manager"><kbd>⌕</kbd></label><span class="connection-label"><span class="status-dot"></span> Espace personnel</span><button class="theme-btn" data-action="theme" aria-label="Changer le thème">◐ <span>Thème</span></button><button class="avatar" data-page="foyer" aria-label="Membres du foyer">HM</button></div></header><div id="global-search-results" class="global-search-results" hidden></div>
+        <header class="topbar"><div class="topbar-left"><button class="icon-btn menu-btn" data-action="toggle-menu" aria-label="Ouvrir le menu">☰</button><span class="breadcrumb">Mon espace <b>/</b> ${titles[active][0]}</span></div><div class="topbar-actions"><label class="global-search-wrap"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Rechercher…" autocomplete="off" aria-label="Rechercher dans Home Manager"><kbd>⌕</kbd></label><span class="connection-label"><span class="status-dot"></span> Espace personnel</span><button class="notification-button" id="notification-button" data-action="toggle-notifications" type="button" aria-label="Ouvrir les notifications">♧<span class="notification-count" id="notification-count" hidden></span></button><button class="theme-btn" data-action="theme" aria-label="Changer le thème">◐ <span>Thème</span></button><button class="avatar" data-page="foyer" aria-label="Membres du foyer">HM</button></div></header><div id="global-search-results" class="global-search-results" hidden></div><section id="notification-panel" class="notification-panel" hidden aria-label="Centre de notifications"></section>
         <div class="page-content"><div class="page-heading"><div><h1>${titles[active][0]}</h1><p>${titles[active][1]}</p></div></div><div id="page-body">${pageContent()}</div><footer>Home Manager <span>·</span> Votre maison, simplement organisée.</footer></div>
       </main>
       <nav class="mobile-bottom-nav" aria-label="Navigation rapide">
@@ -651,6 +725,7 @@ export function renderApp(session) {
       </nav>
     </div>`;
   setupGlobalSearch();
+  renderNotifications();
   const today = document.querySelector('#today');
   if (today) today.textContent = new Intl.DateTimeFormat('fr-FR', {weekday:'long', day:'numeric', month:'long', year:'numeric'}).format(new Date());
   if (active === 'dashboard') renderDashboard(currentSession);
@@ -720,6 +795,7 @@ document.addEventListener('click', event => {
   }
   if (action) {
     if (action.dataset.action === 'toggle-menu') sidebarOpen = !sidebarOpen;
+    if (action.dataset.action === 'toggle-notifications') { notificationsOpen = !notificationsOpen; const panel=document.querySelector('#notification-panel'); if(panel)panel.hidden=!notificationsOpen; }
     if (action.dataset.action === 'close-menu') sidebarOpen = false;
     if (action.dataset.action === 'theme') {
       const current = getTheme();
