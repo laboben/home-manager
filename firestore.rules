@@ -1,0 +1,103 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function memberPath(householdId, userId) {
+      return /databases/$(database)/documents/households/$(householdId)/members/$(userId);
+    }
+
+    function isMember(householdId) {
+      return signedIn() && exists(memberPath(householdId, request.auth.uid));
+    }
+
+    function memberRole(householdId) {
+      return get(memberPath(householdId, request.auth.uid)).data.role;
+    }
+
+    function isAdmin(householdId) {
+      return isMember(householdId) && memberRole(householdId) == 'admin';
+    }
+
+    function canEdit(householdId) {
+      return isMember(householdId)
+        && memberRole(householdId) in ['admin', 'member'];
+    }
+
+    match /households/{householdId} {
+      // A user may create a household they own. The first admin membership
+      // must be created in the same atomic batch (see README).
+      allow create: if signedIn()
+        && request.resource.data.createdBy == request.auth.uid;
+
+      allow read: if isMember(householdId);
+
+      // Keep ownership immutable; household deletion is admin-only.
+      allow update: if isAdmin(householdId)
+        && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if isAdmin(householdId);
+
+      match /members/{userId} {
+        allow read: if isMember(householdId);
+
+        // Bootstrap the creator as the first admin, or let an existing admin
+        // add another member. Invitations will be implemented server-side later.
+        allow create: if isAdmin(householdId)
+          || (signedIn()
+            && userId == request.auth.uid
+            && request.resource.data.role == 'admin'
+            && getAfter(/databases/$(database)/documents/households/$(householdId)).data.createdBy == request.auth.uid);
+
+        allow update, delete: if isAdmin(householdId);
+      }
+
+      match /profile/{documentId} {
+        allow read: if isMember(householdId);
+        allow create, update, delete: if canEdit(householdId);
+      }
+
+      match /rooms/{documentId} {
+        allow read: if isMember(householdId);
+        allow create, update, delete: if canEdit(householdId);
+      }
+
+      match /equipment/{documentId} {
+        allow read: if isMember(householdId);
+        allow create, update, delete: if canEdit(householdId);
+      }
+
+      match /tasks/{documentId} {
+        allow read: if isMember(householdId);
+        allow create, update, delete: if canEdit(householdId);
+      }
+
+      match /expenses/{documentId} {
+        allow read: if isMember(householdId);
+        allow create, update, delete: if canEdit(householdId);
+      }
+
+      match /projects/{documentId} {
+        allow read: if isMember(householdId);
+        allow create, update, delete: if canEdit(householdId);
+      }
+
+      match /documents/{documentId} {
+        allow read: if isMember(householdId);
+        allow create, update, delete: if canEdit(householdId);
+      }
+
+      match /journal/{documentId} {
+        allow read: if isMember(householdId);
+        allow create, update, delete: if canEdit(householdId);
+      }
+
+      match /settings/{documentId} {
+        allow read: if isMember(householdId);
+        allow create, update, delete: if isAdmin(householdId);
+      }
+    }
+  }
+}
