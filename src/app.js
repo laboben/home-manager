@@ -806,6 +806,15 @@ document.addEventListener('click', event => {
   const action = event.target.closest('[data-action]');
   const searchResult=event.target.closest('[data-search-result]');
   const notificationResult=event.target.closest('[data-notification-result]');
+  const overviewResult=event.target.closest('[data-overview-result]');
+  if(overviewResult){
+    event.preventDefault();
+    pendingSearchTarget=overviewResult.dataset.overviewId?{id:overviewResult.dataset.overviewId}:null;
+    active=overviewResult.dataset.page;
+    sidebarOpen=false;
+    window.scrollTo(0,0);
+    renderApp();
+  }
   if(notificationResult){
     event.preventDefault();
     pendingSearchTarget=notificationResult.dataset.notificationId?{id:notificationResult.dataset.notificationId}:null;
