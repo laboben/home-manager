@@ -36,6 +36,9 @@ let sidebarOpen = false;
 let currentSession = {};
 let roomsCache = [];
 let editingRoomId = null;
+let equipmentCache = [];
+let equipmentRooms = [];
+let editingEquipmentId = null;
 
 function getTheme() {
   return localStorage.getItem('hm-theme') || 'system';
@@ -267,6 +270,130 @@ async function deleteRoom(roomId) {
   }
 }
 
+
+function equipmentForm(item = {}) {
+  const categories = [
+    ['appliance','Électroménager'], ['heating','Chauffage / climatisation'],
+    ['plumbing','Plomberie'], ['electrical','Électricité'], ['security','Sécurité'],
+    ['network','Réseau / informatique'], ['garden','Jardin / extérieur'], ['other','Autre']
+  ];
+  const roomOptions = [['','Aucune pièce associée'], ...equipmentRooms.map(room => [room.id, room.name])];
+  return `
+    <form id="equipment-form" class="equipment-form">
+      <section class="panel form-panel">
+        <div class="form-section-heading"><div><p class="eyebrow">${editingEquipmentId ? 'MODIFICATION' : 'NOUVEL ÉQUIPEMENT'}</p><h3>${editingEquipmentId ? 'Modifier l’équipement' : 'Ajouter un équipement'}</h3></div>${editingEquipmentId ? '<span class="soft-tag">Édition</span>' : ''}</div>
+        <div class="form-grid">
+          ${field('Nom de l’équipement', 'name', item.name || '', 'text', 'required maxlength="100" placeholder="Ex. Réfrigérateur") }
+          ${selectField('Catégorie', 'category', item.category || 'appliance', categories)}
+          ${selectField('Pièce associée', 'roomId', item.roomId || '', roomOptions)}
+          ${field('Marque', 'brand', item.brand || '', 'text', 'maxlength="80"')}
+          ${field('Modèle', 'model', item.model || '', 'text', 'maxlength="100"')}
+          ${field('Numéro de série', 'serialNumber', item.serialNumber || '', 'text', 'maxlength="100"')}
+          ${field('Date d’achat', 'purchaseDate', item.purchaseDate || '', 'date')}
+          ${field('Fin de garantie', 'warrantyEnd', item.warrantyEnd || '', 'date')}
+          ${field('Prix d’achat (€)', 'purchasePrice', item.purchasePrice ?? '', 'number', 'min="0" step="0.01" inputmode="decimal"')}
+        </div>
+        <label class="form-field full-field"><span>Notes</span><textarea name="notes" rows="3" maxlength="1500" placeholder="Référence, entretien, particularités…">${escapeHtml(item.notes || '')}</textarea></label>
+        <div class="equipment-form-actions"><p id="equipment-save-message" class="save-message" aria-live="polite">${editingEquipmentId ? 'Modifiez les informations puis enregistrez.' : 'Conservez ici les informations utiles sur vos appareils et installations.'}</p><div><button class="secondary-btn" type="button" data-action="cancel-equipment-edit">${editingEquipmentId ? 'Annuler' : 'Effacer'}</button> <button class="primary-btn" type="submit">${editingEquipmentId ? 'Enregistrer les modifications' : 'Ajouter l’équipement'}</button></div></div>
+      </section>
+    </form>`;
+}
+function equipmentCategoryLabel(category) {
+  return ({appliance:'Électroménager',heating:'Chauffage / climatisation',plumbing:'Plomberie',electrical:'Électricité',security:'Sécurité',network:'Réseau / informatique',garden:'Jardin / extérieur',other:'Autre'})[category] || 'Autre';
+}
+async function renderEquipements() {
+  const host = document.querySelector('#page-body');
+  if (!host) return;
+  host.innerHTML = '<section class="panel loading-panel">Chargement des équipements…</section>';
+  editingEquipmentId = null;
+  try {
+    const householdId = currentSession.householdId;
+    if (!householdId) throw new Error('Aucun foyer actif dans votre session. Reconnectez-vous.');
+    const [equipmentSnapshot, roomSnapshot] = await Promise.all([
+      getDocs(collection(db, 'households', householdId, 'equipment')),
+      getDocs(collection(db, 'households', householdId, 'rooms'))
+    ]);
+    if (!document.querySelector('#page-body')) return;
+    equipmentRooms = roomSnapshot.docs.map(item => ({id:item.id, ...item.data()})).sort((x,y) => String(x.name || '').localeCompare(String(y.name || ''), 'fr'));
+    equipmentCache = equipmentSnapshot.docs.map(item => ({id:item.id, ...item.data()})).sort((x,y) => String(x.name || '').localeCompare(String(y.name || ''), 'fr'));
+    const roomName = id => equipmentRooms.find(room => room.id === id)?.name || '';
+    host.innerHTML = `
+      <section class="equipment-summary"><div><strong>${equipmentCache.length}</strong><span>${equipmentCache.length > 1 ? 'équipements enregistrés' : 'équipement enregistré'}</span></div><p class="muted">L’inventaire est partagé avec les membres de votre foyer.</p></section>
+      ${equipmentForm()}
+      <section class="equipment-list-section"><div class="panel-heading"><div><p class="eyebrow">INVENTAIRE DU FOYER</p><h3>Vos équipements</h3></div><span class="soft-tag">${equipmentCache.length} ${equipmentCache.length > 1 ? 'éléments' : 'élément'}</span></div>
+      ${equipmentCache.length ? `<div class="equipment-grid">${equipmentCache.map(item => `
+        <article class="equipment-card">
+          <div class="equipment-card-icon">⌘</div><div class="equipment-card-main"><h4>${escapeHtml(item.name || 'Équipement sans nom')}</h4><p>${escapeHtml(equipmentCategoryLabel(item.category))}</p>
+          <div class="equipment-meta">${roomName(item.roomId) ? `<span>⌂ ${escapeHtml(roomName(item.roomId))}</span>` : ''}${item.brand ? `<span>${escapeHtml(item.brand)}${item.model ? ' · ' + escapeHtml(item.model) : ''}</span>` : item.model ? `<span>${escapeHtml(item.model)}</span>` : ''}${item.purchaseDate ? `<span>Achat : ${escapeHtml(item.purchaseDate)}</span>` : ''}${item.warrantyEnd ? `<span>Garantie : ${escapeHtml(item.warrantyEnd)}</span>` : ''}</div>
+          ${item.serialNumber ? `<p class="equipment-detail">N° de série : ${escapeHtml(item.serialNumber)}</p>` : ''}${item.notes ? `<p class="equipment-notes">${escapeHtml(item.notes)}</p>` : ''}</div>
+          <div class="equipment-card-actions"><button class="secondary-btn" type="button" data-action="edit-equipment" data-equipment-id="${escapeHtml(item.id)}">Modifier</button><button class="danger-btn" type="button" data-action="delete-equipment" data-equipment-id="${escapeHtml(item.id)}">Supprimer</button></div>
+        </article>`).join('')}</div>` : '<div class="empty-equipment"><div class="empty-illustration">⌘</div><h4>Aucun équipement pour le moment</h4><p>Ajoutez vos appareils et installations à l’aide du formulaire ci-dessus.</p></div>'}
+      </section>`;
+    host.querySelector('#equipment-form').addEventListener('submit', saveEquipment);
+  } catch (error) {
+    host.innerHTML = `<section class="panel error-panel"><h3>Impossible de charger les équipements</h3><p>${escapeHtml(error.message)}</p><button class="secondary-btn" data-action="retry-equipment">Réessayer</button></section>`;
+  }
+}
+async function saveEquipment(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const message = form.querySelector('#equipment-save-message');
+  const raw = Object.fromEntries(new FormData(form).entries());
+  for (const key of ['name','brand','model','serialNumber','notes']) raw[key] = (raw[key] || '').trim();
+  raw.purchasePrice = raw.purchasePrice === '' ? null : Number(raw.purchasePrice);
+  if (!raw.name) {
+    message.textContent = 'Le nom de l’équipement est obligatoire.';
+    message.className = 'save-message error';
+    form.elements.name.focus();
+    return;
+  }
+  if (raw.purchasePrice !== null && (!Number.isFinite(raw.purchasePrice) || raw.purchasePrice < 0)) {
+    message.textContent = 'Le prix doit être un nombre positif ou nul.';
+    message.className = 'save-message error';
+    form.elements.purchasePrice.focus();
+    return;
+  }
+  button.disabled = true;
+  button.textContent = 'Enregistrement…';
+  message.textContent = 'Enregistrement dans votre foyer…';
+  message.className = 'save-message';
+  try {
+    const ref = collection(db, 'households', currentSession.householdId, 'equipment');
+    const payload = {...raw, updatedAt:serverTimestamp(), updatedBy:currentSession.user?.uid || null};
+    if (editingEquipmentId) await updateDoc(doc(ref, editingEquipmentId), payload);
+    else await addDoc(ref, {...payload, createdAt:serverTimestamp(), createdBy:currentSession.user?.uid || null});
+    editingEquipmentId = null;
+    await renderEquipements();
+  } catch (error) {
+    message.textContent = `Enregistrement impossible : ${error.message}`;
+    message.className = 'save-message error';
+    button.disabled = false;
+    button.textContent = editingEquipmentId ? 'Enregistrer les modifications' : 'Ajouter l’équipement';
+  }
+}
+function editEquipment(id) {
+  const item = equipmentCache.find(entry => entry.id === id);
+  if (!item) return;
+  editingEquipmentId = id;
+  const host = document.querySelector('#page-body');
+  const formHost = host?.querySelector('#equipment-form');
+  if (!formHost) return;
+  formHost.outerHTML = equipmentForm(item);
+  host.querySelector('#equipment-form').addEventListener('submit', saveEquipment);
+  host.querySelector('#equipment-form').scrollIntoView({behavior:'smooth', block:'start'});
+}
+async function deleteEquipment(id) {
+  const item = equipmentCache.find(entry => entry.id === id);
+  if (!item || !confirm(`Supprimer l’équipement « ${item.name} » ? Cette action est définitive.`)) return;
+  try {
+    await deleteDoc(doc(db, 'households', currentSession.householdId, 'equipment', id));
+    await renderEquipements();
+  } catch (error) {
+    alert(`Suppression impossible : ${error.message}`);
+  }
+}
+
 async function saveLogement(event) {
   event.preventDefault();
   const form = event.currentTarget;
@@ -310,7 +437,7 @@ async function saveLogement(event) {
 }
 function pageContent() {
   if (active === 'dashboard') return dashboard();
-  if (active === 'logement' || active === 'pieces') return '';
+  if (active === 'logement' || active === 'pieces' || active === 'equipements') return '';
   const [title, description] = titles[active];
   const module = modules.find(m => m.id === active);
   return `<section class="module-intro"><div class="module-symbol">${module.icon}</div><div><p class="eyebrow">MODULE HOME MANAGER</p><h2>${title}</h2><p class="muted">${description}</p></div></section><section class="panel module-placeholder"><div class="empty-illustration">${module.icon}</div><h3>Votre espace ${title.toLowerCase()}</h3><p>Ce module sera développé dans une prochaine étape. Sa structure est déjà intégrée à Home Manager.</p><button class="secondary-btn" data-page="dashboard">Retour au tableau de bord</button></section>`;
@@ -336,6 +463,7 @@ export function renderApp(session) {
   if (today) today.textContent = new Intl.DateTimeFormat('fr-FR', {weekday:'long', day:'numeric', month:'long', year:'numeric'}).format(new Date());
   if (active === 'logement') renderLogement();
   if (active === 'pieces') renderPieces();
+  if (active === 'equipements') renderEquipements();
 }
 document.addEventListener('click', event => {
   const page = event.target.closest('[data-page]');
@@ -355,6 +483,18 @@ document.addEventListener('click', event => {
     }
     if (action.dataset.action === 'retry-home') renderLogement();
     if (action.dataset.action === 'retry-rooms') renderPieces();
+    if (action.dataset.action === 'retry-equipment') renderEquipements();
+    if (action.dataset.action === 'edit-equipment') editEquipment(action.dataset.equipmentId);
+    if (action.dataset.action === 'delete-equipment') deleteEquipment(action.dataset.equipmentId);
+    if (action.dataset.action === 'cancel-equipment-edit') {
+      editingEquipmentId = null;
+      const host = document.querySelector('#page-body');
+      const form = host?.querySelector('#equipment-form');
+      if (form) {
+        form.outerHTML = equipmentForm();
+        host.querySelector('#equipment-form').addEventListener('submit', saveEquipment);
+      }
+    }
     if (action.dataset.action === 'edit-room') editRoom(action.dataset.roomId);
     if (action.dataset.action === 'delete-room') deleteRoom(action.dataset.roomId);
     if (action.dataset.action === 'cancel-room-edit') {
