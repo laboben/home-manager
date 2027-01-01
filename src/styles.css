@@ -597,3 +597,18 @@ p,small,strong,span,h1,h2,h3,h4,label{overflow-wrap:anywhere}
   .mobile-form-details:not([open])>.form-section-heading h3{font-size:14px}
   .mobile-form-details[open]>.form-section-heading{align-items:flex-start}
 }
+
+
+/* Cartes compactes sur mobile : détails secondaires à la demande */
+.mobile-card-details{margin-top:8px;min-width:0}
+.mobile-card-details>summary{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:5px 9px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:11px;font-weight:650;cursor:pointer;list-style:none}
+.mobile-card-details>summary::-webkit-details-marker{display:none}
+.mobile-card-details>summary::after{content:'＋';font-size:13px}
+.mobile-card-details[open]>summary::after{content:'−'}
+.mobile-card-details>p{margin:8px 0 0;line-height:1.5;overflow-wrap:anywhere}
+.mobile-card-details>ul{margin:8px 0 0;padding-left:18px}
+@media(max-width:700px){
+  .mobile-card-details>summary{min-height:38px}
+  .room-card,.equipment-card,.document-card,.journal-card,.task-card,.project-card{gap:9px}
+  .project-dates,.project-budget,.task-meta,.equipment-meta,.document-meta{row-gap:5px}
+}
