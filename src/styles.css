@@ -994,3 +994,33 @@ p,small,strong,span,h1,h2,h3,h4,label{overflow-wrap:anywhere}
   .history-activity-copy small{font-size:10px}
   .history-activity-row time{font-size:9px}
 }
+
+/* Export et impression de l'historique du foyer */
+.history-heading-side{display:grid;justify-items:end;gap:9px}
+.history-export-actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.history-export-actions .secondary-btn{padding:8px 10px;font-size:10px}
+@media(max-width:600px){
+  .history-heading-side{justify-items:start;width:100%}
+  .history-heading-side .soft-tag{justify-self:start}
+  .history-export-actions{justify-content:flex-start}
+}
+@media print{
+  body.printing-household-history .sidebar,
+  body.printing-household-history .topbar,
+  body.printing-household-history .page-heading,
+  body.printing-household-history footer,
+  body.printing-household-history .history-filters,
+  body.printing-household-history .history-search-field,
+  body.printing-household-history .history-export-actions{display:none!important}
+  body.printing-household-history .main-area{margin:0!important}
+  body.printing-household-history .page-content{max-width:none!important;padding:0!important}
+  body.printing-household-history .household-history-panel{border:0!important;box-shadow:none!important;padding:0!important}
+  body.printing-household-history .panel-heading{margin-bottom:16px!important;padding-bottom:12px!important;border-bottom:2px solid #263d52!important}
+  body.printing-household-history .panel-heading h3{font-size:20pt!important;color:#172b3d!important}
+  body.printing-household-history .panel-heading .eyebrow{color:#58738a!important}
+  body.printing-household-history .history-activity-row{break-inside:avoid;border-bottom:1px solid #ddd!important}
+  body.printing-household-history .history-activity-copy b,
+  body.printing-household-history .history-activity-copy small,
+  body.printing-household-history .history-activity-row time{color:#18212b!important}
+  body.printing-household-history .history-activity-arrow{display:none!important}
+}
