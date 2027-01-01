@@ -34,12 +34,14 @@ const projectLabels = {planned:'À préparer',in_progress:'En cours',paused:'En 
 async function loadData(session) {
   if (!session?.householdId) throw new Error('Aucun foyer actif. Reconnectez-vous.');
   const base = ['rooms','equipment','tasks','expenses','projects','documents','journal'];
-  const [profileSnap, ...snaps] = await Promise.all([
+  const [profileSnap, budgetSnap, ...snaps] = await Promise.all([
     getDoc(doc(db,'households',session.householdId,'profile','main')),
+    getDoc(doc(db,'households',session.householdId,'settings','monthlyBudgets')),
     ...base.map(name => getDocs(collection(db,'households',session.householdId,name)))
   ]);
   const result = Object.fromEntries(base.map((name,i) => [name,snaps[i].docs.map(x => ({id:x.id,...x.data()}))]));
   result.profile = profileSnap.exists() ? profileSnap.data() : {};
+  result.monthlyBudgetLimits = budgetSnap.exists() && budgetSnap.data().limits && typeof budgetSnap.data().limits === 'object' ? budgetSnap.data().limits : {};
   return result;
 }
 function card(label,value,detail,icon,page) {
@@ -79,7 +81,19 @@ function expiryItems(items, field, limit = 60) {
 function dashboardMarkup(data) {
   const now = new Date(), month = monthKey(now);
   const expensesMonth = data.expenses.filter(x=>String(x.date||'').slice(0,7)===month).reduce((s,x)=>s+(Number(x.amount)||0),0);
+  const monthlyBudget = Object.values(data.monthlyBudgetLimits || {}).reduce((sum,value)=>sum+(Number(value)>0?Number(value):0),0);
+  const budgetRemaining = monthlyBudget > 0 ? monthlyBudget - expensesMonth : null;
   const overdue = data.tasks.filter(x=>x.status!=='done' && x.nextDue && x.nextDue<dateKey(today())).length;
+  const tasksSoon = data.tasks.filter(x=>x.status!=='done' && x.nextDue && daysFromToday(x.nextDue)>=0 && daysFromToday(x.nextDue)<=7).length;
+  const expiredWarranties = data.equipment.filter(x=>x.warrantyEnd && daysFromToday(x.warrantyEnd)<0).length;
+  const expiredDocuments = data.documents.filter(x=>x.expiryDate && daysFromToday(x.expiryDate)<0).length;
+  const urgentDeadlines = expiryItems(data.equipment,'warrantyEnd',7).length + expiryItems(data.documents,'expiryDate',7).length;
+  const expiringSoon = expiryItems(data.equipment,'warrantyEnd',30).length + expiryItems(data.documents,'expiryDate',30).length;
+  const budgetRatio = monthlyBudget > 0 ? expensesMonth / monthlyBudget : 0;
+  const hasAlert = overdue > 0 || expiredWarranties + expiredDocuments > 0 || (budgetRemaining !== null && budgetRemaining < 0);
+  const needsAttention = !hasAlert && (tasksSoon > 0 || urgentDeadlines > 0 || expiringSoon > 0 || (monthlyBudget > 0 && budgetRatio >= .8));
+  const householdStatus = hasAlert ? 'À traiter' : needsAttention ? 'À surveiller' : 'Tout est en ordre';
+  const householdStatusClass = hasAlert ? 'is-alert' : needsAttention ? 'is-watch' : 'is-good';
   const activeProjects = data.projects.filter(x=>['planned','in_progress','paused'].includes(x.status)).length;
   const nextTasks = upcomingItems(data);
   const warranties = expiryItems(data.equipment,'warrantyEnd',60).slice(0,3);
@@ -91,6 +105,20 @@ function dashboardMarkup(data) {
   const projects = data.projects.filter(x=>['planned','in_progress','paused'].includes(x.status)).slice(0,3);
   return `
     <section class="dashboard-welcome"><div><p class="eyebrow">VOTRE ESPACE MAISON</p><h2>Bienvenue chez vous <span>✦</span></h2><p class="muted">Les informations essentielles de votre logement, actualisées depuis votre foyer.</p></div><div class="date-chip">${new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(now)}</div></section>
+    <section class="dashboard-household-overview ${householdStatusClass}" aria-label="État général du foyer">
+      <div class="dashboard-overview-heading">
+        <div><p class="eyebrow">VUE D’ENSEMBLE</p><h3>État du foyer</h3></div>
+        <span class="dashboard-overview-status"><i></i>${householdStatus}</span>
+      </div>
+      <div class="dashboard-overview-grid">
+        <button type="button" class="dashboard-overview-item" data-page="entretien"><span class="dashboard-overview-icon">✓</span><span><b>${overdue ? overdue+' en retard' : tasksSoon ? tasksSoon+' à venir' : 'Entretien à jour'}</b><small>${overdue ? 'Tâche(s) à traiter' : 'Échéances à 7 jours'}</small></span></button>
+        <button type="button" class="dashboard-overview-item" data-page="budget"><span class="dashboard-overview-icon">€</span><span><b>${budgetRemaining === null ? 'Budget non défini' : budgetRemaining < 0 ? euro(Math.abs(budgetRemaining))+' de dépassement' : euro(budgetRemaining)+' restants'}</b><small>${budgetRemaining === null ? euro(expensesMonth)+' dépensés ce mois' : euro(expensesMonth)+' sur '+euro(monthlyBudget)}</small></span></button>
+        <button type="button" class="dashboard-overview-item" data-page="travaux"><span class="dashboard-overview-icon">⚒</span><span><b>${activeProjects} projet(s) actif(s)</b><small>À préparer ou en cours</small></span></button>
+        <button type="button" class="dashboard-overview-item" data-page="documents"><span class="dashboard-overview-icon">▧</span><span><b>${expiredWarranties+expiredDocuments ? expiredWarranties+expiredDocuments+' en retard' : expiringSoon ? expiringSoon+' à échéance' : 'Aucune alerte'}</b><small>Garanties et documents</small></span></button>
+      </div>
+      ${monthlyBudget > 0 ? '<div class="dashboard-overview-budget"><span>Budget mensuel utilisé</span><b>'+Math.round(budgetRatio*100)+' %</b><div class="dashboard-overview-track"><i style="width:'+Math.min(100,Math.max(0,budgetRatio*100))+'%"></i></div></div>' : ''}
+      ${hasAlert ? '<p class="dashboard-overview-note">Quelques points nécessitent votre attention.</p>' : needsAttention ? '<p class="dashboard-overview-note">Votre foyer est globalement suivi, avec quelques échéances à anticiper.</p>' : '<p class="dashboard-overview-note">Aucune urgence détectée à partir des informations enregistrées.</p>'}
+    </section>
     <section class="insight-grid">
       ${card('Pièces',data.rooms.length,area,'▦','pieces')}
       ${card('Équipements',data.equipment.length,'Dans votre inventaire','⌘','equipements')}
