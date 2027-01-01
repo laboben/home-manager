@@ -133,7 +133,8 @@ async function renderNotifications() {
       if(ratio<.8)return;
       alerts.push({kind:'budget',page:'budget',level:ratio>=1?'danger':'warning',icon:'€',title:categoryLabels[category]||'Budget mensuel',message:Math.round(ratio)+' % du plafond atteint · '+new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(spent)+' / '+new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(cap),days:999});
     });
-    alerts.sort((a,b)=>({danger:0,warning:1,info:2}[a.level]-({danger:0,warning:1,info:2}[b.level])||a.days-b.days);
+    const severity={danger:0,warning:1,info:2};
+    alerts.sort((a,b)=>severity[a.level]-severity[b.level]||a.days-b.days);
     const count=alerts.length;
     if(badge){badge.textContent=count>99?'99+':String(count);badge.hidden=count===0;}
     const button=document.querySelector('#notification-button');
