@@ -141,7 +141,7 @@ async function saveDocument(event, session) {
   }
 }
 
-function editDocument(id) {
+function editDocument(id, session) {
   const item = documentsCache.find(document => document.id === id);
   if (!item) return;
   editingDocumentId = id;
@@ -149,7 +149,7 @@ function editDocument(id) {
   const form = host?.querySelector('#document-form');
   if (!form) return;
   form.outerHTML = documentForm(item);
-  host.querySelector('#document-form')?.addEventListener('submit', event => saveDocument(event, window.__hmSession || {}));
+  host.querySelector('#document-form')?.addEventListener('submit', event => saveDocument(event, session));
   host.querySelector('#document-form')?.scrollIntoView({behavior:'smooth', block:'start'});
 }
 
