@@ -59,3 +59,40 @@
 .empty-expenses h4{font:700 14px Manrope,sans-serif;margin:0 0 7px}
 .empty-expenses p{font-size:11px;line-height:1.6;color:var(--muted);max-width:360px;margin:0 auto}
 @media(max-width:700px){.expense-summary{grid-template-columns:1fr 1fr}.expense-summary>div:first-child{grid-column:1/-1}.expense-form-actions{align-items:stretch;flex-direction:column}.expense-form-actions>div{display:grid;grid-template-columns:1fr 1fr}.expense-list-section{padding:15px}.expense-table{min-width:680px}}
+
+
+/* Works and projects module */
+.project-form{display:block;margin-bottom:18px}
+.project-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:15px}
+.project-summary>div{min-width:0;padding:15px 17px;background:var(--surface);border:1px solid var(--line);border-radius:11px}
+.project-summary strong{display:block;font:800 20px Manrope,sans-serif;color:var(--accent);overflow-wrap:anywhere}
+.project-summary span{display:block;margin-top:5px;font-size:10px;font-weight:600;color:var(--muted)}
+.project-form-actions{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:18px}
+.project-form-actions>div{display:flex;gap:8px;flex-wrap:wrap}
+.project-list-section{padding:21px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.project-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:17px}
+.project-card{min-width:0;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.project-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.project-category{font-size:9px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.06em}
+.project-card h4{font:700 14px Manrope,sans-serif;margin:5px 0 0;overflow-wrap:anywhere}
+.project-status{flex:none;padding:5px 8px;border-radius:20px;font-size:9px;font-weight:700;background:var(--surface);color:var(--muted)}
+.project-status.status-in_progress{color:var(--accent)}
+.project-status.status-completed{color:var(--green)}
+.project-dates{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;color:var(--muted);font-size:10px}
+.project-budget{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:14px}
+.project-budget>div{min-width:0;padding:9px;background:var(--surface);border-radius:7px}
+.project-budget span{display:block;color:var(--muted);font-size:9px}
+.project-budget strong{display:block;margin-top:4px;font-size:11px;overflow-wrap:anywhere}
+.project-budget .over-budget{color:var(--danger)}
+.project-progress{margin-top:12px}
+.project-progress>div:first-child{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:9px;margin-bottom:6px}
+.progress-track{height:6px;border-radius:8px;background:var(--line);overflow:hidden}
+.progress-track span{display:block;height:100%;border-radius:8px;background:var(--accent)}
+.project-notes{margin:12px 0 0;font-size:10px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+.project-card-actions{display:flex;gap:7px;margin-top:14px}
+.project-card-actions button{flex:1;padding:8px 10px;font-size:10px}
+.empty-projects{text-align:center;padding:35px 12px}
+.empty-projects h4{font:700 14px Manrope,sans-serif;margin:0 0 7px}
+.empty-projects p{font-size:11px;line-height:1.6;color:var(--muted);max-width:360px;margin:0 auto}
+@media(max-width:850px){.project-grid{grid-template-columns:1fr}}
+@media(max-width:700px){.project-summary{grid-template-columns:1fr 1fr}.project-form-actions{align-items:stretch;flex-direction:column}.project-form-actions>div{display:grid;grid-template-columns:1fr 1fr}.project-list-section{padding:15px}.project-card-top{flex-wrap:wrap}.project-budget{gap:5px}.project-budget>div{padding:7px}.project-budget strong{font-size:10px}}
