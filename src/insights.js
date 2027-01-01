@@ -119,8 +119,12 @@ let householdHistorySession=null;
 let householdHistorySearch='';
 function highlightHistoryText(value,query) {
   const safe=esc(value);
-  if(!query)return safe;
-  const escaped=esc(query).replace(/[.*+?^${}()|[\]\\]/g,'\\let householdHistorySession=null;
+  const term=esc(String(query||'').trim());
+  if(!term)return safe;
+  const index=safe.toLocaleLowerCase('fr').indexOf(term.toLocaleLowerCase('fr'));
+  if(index<0)return safe;
+  return safe.slice(0,index)+'<mark class="history-search-match">'+safe.slice(index,index+term.length)+'</mark>'+safe.slice(index+term.length);
+}
 export async function renderHouseholdHistory');
   try{return safe.replace(new RegExp('('+escaped+')','ig'),'<mark class="history-search-match">$1</mark>');}catch{return safe;}
 }
