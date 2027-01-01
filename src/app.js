@@ -838,7 +838,7 @@ document.addEventListener('click', event => {
     window.scrollTo(0,0);
     renderApp();
   }
-  if (page && !notificationResult) {
+  if (page && !notificationResult && !overviewResult) {
     event.preventDefault();
     active = page.dataset.page;
     sidebarOpen = false;
