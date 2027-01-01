@@ -43,6 +43,23 @@ export function renderSettings(session = {}) {
       </label>
       <p class="settings-preference-note">Ce réglage est enregistré uniquement sur cet appareil. Il ne modifie pas l’apparence des autres membres du foyer.</p>
     </section>
+    <section class="panel settings-card" id="notification-preferences-card">
+      <div class="settings-card-heading"><span class="settings-card-icon">♧</span><div><h3>Centre de notifications</h3><p class="muted">Choisissez les alertes affichées à tous les membres du foyer.</p></div></div>
+      <form id="notification-preferences-form" class="notification-preferences-form">
+        <label class="settings-check-row"><input type="checkbox" name="enabled" checked><span><strong>Activer le centre de notifications</strong><small>Masquer toutes les alertes si cette option est désactivée.</small></span></label>
+        <div class="settings-preference-options">
+          <label class="settings-check-row"><input type="checkbox" name="tasks" checked><span><strong>Entretien et tâches</strong><small>Retards et échéances à venir.</small></span></label>
+          <label class="settings-check-row"><input type="checkbox" name="warranties" checked><span><strong>Garanties des équipements</strong><small>Garanties arrivant à expiration.</small></span></label>
+          <label class="settings-check-row"><input type="checkbox" name="documents" checked><span><strong>Documents</strong><small>Documents arrivant à expiration.</small></span></label>
+          <label class="settings-check-row"><input type="checkbox" name="budgets" checked><span><strong>Budgets mensuels</strong><small>Alerte à partir de 80 % du plafond.</small></span></label>
+        </div>
+        <label class="form-field settings-preference-field" for="notification-lead-days"><span>Anticipation des échéances</span>
+          <select id="notification-lead-days" name="leadDays"><option value="7">7 jours</option><option value="15">15 jours</option><option value="30" selected>30 jours</option></select>
+        </label>
+        ${isAdmin ? '<button class="primary-btn settings-save-preferences" type="submit">Enregistrer les préférences</button>' : '<p class="settings-readonly-note">Seul un administrateur peut modifier les préférences communes du foyer.</p>'}
+        <p id="notification-preferences-status" class="settings-status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
     <section class="panel settings-card">
       <div class="settings-card-heading"><span class="settings-card-icon">▣</span><div><h3>Sauvegarde des données</h3><p class="muted">Téléchargez une copie complète des informations de votre foyer au format JSON.</p></div></div>
       ${isAdmin ? `
@@ -185,5 +202,49 @@ export async function handleSettingsAction(action, session = {}) {
   } finally {
     button.disabled = false;
     button.textContent = '↓ Télécharger la sauvegarde';
+  }
+}
+
+export async function loadNotificationPreferences(session = {}) {
+  const form = document.querySelector('#notification-preferences-form');
+  if (!form || !session.householdId) return;
+  try {
+    const snap = await getDoc(doc(db, 'households', session.householdId, 'settings', 'notificationPreferences'));
+    const prefs = snap.exists() ? snap.data() : {};
+    for (const name of ['enabled','tasks','warranties','documents','budgets']) {
+      const input = form.elements.namedItem(name);
+      if (input) input.checked = prefs[name] !== false;
+    }
+    const lead = form.elements.namedItem('leadDays');
+    if (lead) lead.value = ['7','15','30'].includes(String(prefs.leadDays)) ? String(prefs.leadDays) : '30';
+    if (session.role !== 'admin') form.querySelectorAll('input,select').forEach(input => input.disabled = true);
+  } catch (error) {
+    const status = document.querySelector('#notification-preferences-status');
+    if (status) status.textContent = 'Impossible de charger les préférences : ' + error.message;
+  }
+}
+export async function saveNotificationPreferences(form, session = {}) {
+  const status = document.querySelector('#notification-preferences-status');
+  if (session.role !== 'admin' || !session.householdId) {
+    if (status) status.textContent = 'Action réservée aux administrateurs.';
+    return;
+  }
+  const value = name => Boolean(form.elements.namedItem(name)?.checked);
+  const leadDays = Number(form.elements.namedItem('leadDays')?.value || 30);
+  const button = form.querySelector('button[type="submit"]');
+  if (button) { button.disabled = true; button.textContent = 'Enregistrement…'; }
+  try {
+    await setDoc(doc(db, session.householdId ? 'households' : '', session.householdId, 'settings', 'notificationPreferences'), {
+      enabled: value('enabled'), tasks: value('tasks'), warranties: value('warranties'),
+      documents: value('documents'), budgets: value('budgets'),
+      leadDays: [7,15,30].includes(leadDays) ? leadDays : 30,
+      updatedAt: new Date().toISOString(), updatedBy: session.user?.uid || ''
+    }, { merge: true });
+    if (status) status.textContent = 'Préférences enregistrées pour tout le foyer.';
+    window.dispatchEvent(new CustomEvent('home-manager-notifications-refresh'));
+  } catch (error) {
+    if (status) status.textContent = 'Échec de l’enregistrement : ' + error.message;
+  } finally {
+    if (button) { button.disabled = false; button.textContent = 'Enregistrer les préférences'; }
   }
 }
