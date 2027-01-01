@@ -139,6 +139,9 @@ async function renderLogement() {
     const snapshot = await getDoc(ref);
     if (!document.querySelector('#page-body')) return;
     host.innerHTML = logementForm(snapshot.exists() ? snapshot.data() : {});
+    const homeForm = host.querySelector('#home-form');
+    if (!homeForm) throw new Error('Le formulaire logement n’a pas pu être initialisé.');
+    homeForm.addEventListener('submit', saveLogement);
     const message = document.querySelector('#home-save-message');
     if (!snapshot.exists()) message.textContent = 'Complétez les informations puis enregistrez votre fiche.';
     else message.textContent = 'Fiche enregistrée. Vous pouvez la modifier à tout moment.';
@@ -215,9 +218,6 @@ export function renderApp(session) {
   if (today) today.textContent = new Intl.DateTimeFormat('fr-FR', {weekday:'long', day:'numeric', month:'long', year:'numeric'}).format(new Date());
   if (active === 'logement') renderLogement();
 }
-document.addEventListener('submit', event => {
-  if (event.target.id === 'home-form') saveLogement(event);
-});
 document.addEventListener('click', event => {
   const page = event.target.closest('[data-page]');
   const action = event.target.closest('[data-action]');
