@@ -861,3 +861,11 @@ p,small,strong,span,h1,h2,h3,h4,label{overflow-wrap:anywhere}
 .settings-save-preferences{margin-top:18px;min-height:44px}
 .settings-save-preferences:disabled{opacity:.6}
 @media(max-width:700px){.settings-save-preferences{width:100%}.settings-check-row{padding:12px 0}}
+
+/* Personnalisation du tableau de bord */
+.dashboard-preference-list{display:grid;gap:4px;margin-top:12px}
+.dashboard-preference-row{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:4px 0}
+.dashboard-preference-row .settings-check-row{flex:1;min-width:0;border:0;padding:10px 0}
+.dashboard-order-actions{display:flex;gap:5px;flex:0 0 auto}
+.dashboard-order-actions .secondary-btn{width:34px;height:34px;min-height:34px;padding:0;border-radius:10px}
+.dashboard-order-actions .secondary-btn:disabled{opacity:.3;cursor:not-allowed}
