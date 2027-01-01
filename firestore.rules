@@ -30,7 +30,9 @@ service cloud.firestore {
       allow read: if signedIn() && request.auth.uid == userId;
       allow create: if signedIn() && request.auth.uid == userId
         && request.resource.data.email == request.auth.token.email
-        && request.resource.data.householdId == null;
+        && request.resource.data.householdId is string
+        && getAfter(/databases/$(database)/documents/households/$(request.resource.data.householdId)).data.createdBy == request.auth.uid
+        && getAfter(memberPath(request.resource.data.householdId, userId)).data.role == 'admin';
       allow update: if signedIn() && request.auth.uid == userId
         && request.resource.data.email == resource.data.email
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['householdId']);
