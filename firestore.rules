@@ -6,7 +6,11 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email_verified == true;
     }
 
-    function invitationPath(householdId, invitationId) {\n      return /databases/$(database)/documents/households/$(householdId)/invitations/$(invitationId);\n    }\n\n    function memberPath(householdId, userId) {
+    function invitationPath(householdId, invitationId) {
+      return /databases/$(database)/documents/households/$(householdId)/invitations/$(invitationId);
+    }
+
+    function memberPath(householdId, userId) {
       return /databases/$(database)/documents/households/$(householdId)/members/$(userId);
     }
 
