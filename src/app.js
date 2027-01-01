@@ -597,6 +597,7 @@ document.addEventListener('click', event => {
       const current = getTheme();
       applyTheme(current === 'dark' ? 'light' : current === 'light' ? 'system' : 'dark');
     }
+    if (action.dataset.action === 'print-insights') { window.print(); }
     if (action.dataset.action === 'retry-insights') {
       if (active === 'statistiques') renderStatistics(currentSession);
       else renderDashboard(currentSession);
