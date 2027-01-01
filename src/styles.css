@@ -1027,3 +1027,54 @@ p,small,strong,span,h1,h2,h3,h4,label{overflow-wrap:anywhere}
 
 /* Liens entre les équipements et leurs interventions */
 .equipment-maintenance-history{margin-top:12px;padding-top:9px;border-top:1px solid var(--line)}.equipment-maintenance-history ul{list-style:none;padding:0;margin:7px 0 0}.equipment-maintenance-history li{margin:5px 0}.equipment-maintenance-history .link-button{border:0;padding:0;background:transparent;color:var(--accent-strong);font-size:11px;text-align:left;text-decoration:underline;text-underline-offset:2px;line-height:1.5}.equipment-maintenance-history .muted{font-size:10px;margin:7px 0 0;line-height:1.5}
+
+
+/* Meter readings */
+.meter-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.meter-summary-grid>div{min-width:0;padding:16px 18px;background:var(--surface);border:1px solid var(--line);border-radius:11px}
+.meter-summary-grid span{display:block;color:var(--muted);font-size:10px;font-weight:600}
+.meter-summary-grid strong{display:block;margin-top:7px;color:var(--accent);font:800 23px Manrope,sans-serif}
+.meter-reading-form{display:block;margin-bottom:18px}
+.meter-form-hint{margin:12px 0 0;color:var(--muted);font-size:10px;line-height:1.5}
+.meter-form-actions{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:18px}
+.meter-form-actions>div{display:flex;gap:8px;flex-wrap:wrap}
+.meter-list-section{padding:21px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.meter-list-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.meter-list-heading h3{font:700 15px Manrope,sans-serif;margin:0}
+.meter-filter{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:10px}
+.meter-filter select{border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--text);padding:8px 10px;font:400 11px 'DM Sans',sans-serif}
+.meter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:17px}
+.meter-card{min-width:0;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.meter-card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.meter-type-tag{display:inline-block;padding:4px 7px;border-radius:6px;background:var(--accent-soft);color:var(--accent-strong);font-size:9px;font-weight:700}
+.meter-card h4{font:700 14px Manrope,sans-serif;margin:7px 0 0;overflow-wrap:anywhere}
+.meter-reading-count{flex:none;color:var(--muted);font-size:9px}
+.meter-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:15px}
+.meter-kpis>div{min-width:0;padding:10px;background:var(--surface);border-radius:8px}
+.meter-kpis>div>span{display:block;color:var(--muted);font-size:9px}
+.meter-kpis strong{display:block;margin-top:5px;font:700 15px Manrope,sans-serif;overflow-wrap:anywhere}
+.meter-kpis strong small{font:500 9px 'DM Sans',sans-serif;color:var(--muted)}
+.meter-kpis>div>small{display:block;margin-top:4px;color:var(--muted);font-size:9px;line-height:1.4}
+.meter-chart-wrap{margin-top:15px;padding:12px;background:var(--surface);border-radius:8px}
+.meter-chart-heading{display:flex;justify-content:space-between;gap:8px;font-size:9px}
+.meter-chart-heading span{color:var(--muted)}
+.meter-chart{height:125px;display:flex;align-items:flex-end;gap:7px;padding-top:14px;overflow-x:auto}
+.meter-chart-column{flex:1;min-width:28px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px}
+.meter-chart-value{font-size:8px;color:var(--muted);white-space:nowrap}
+.meter-chart-track{height:75px;width:100%;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}
+.meter-chart-track i{display:block;width:min(22px,80%);min-height:3px;border-radius:4px 4px 0 0;background:var(--accent)}
+.meter-chart-column small{font-size:8px;color:var(--muted);white-space:nowrap}
+.meter-history{margin-top:12px;font-size:10px}
+.meter-history summary{cursor:pointer;color:var(--accent-strong);font-weight:700}
+.meter-table-wrap{width:100%;overflow-x:auto;margin-top:9px}
+.meter-table{width:100%;border-collapse:collapse;font-size:9px;text-align:left}
+.meter-table th,.meter-table td{padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.meter-table th{color:var(--muted);font-weight:700}
+.meter-row-actions{display:flex;align-items:center;gap:8px}
+.meter-row-actions .text-link,.meter-row-actions .danger-btn{border:0;background:transparent;padding:3px;font-size:9px}
+.empty-meters{text-align:center;padding:32px 12px}
+.empty-meters h4{font:700 13px Manrope,sans-serif;margin:0 0 6px}
+.empty-meters p,.meter-disclaimer{font-size:10px;line-height:1.6;color:var(--muted)}
+.meter-disclaimer{margin:12px 2px}
+@media(max-width:850px){.meter-grid{grid-template-columns:1fr}}
+@media(max-width:700px){.meter-summary-grid{grid-template-columns:1fr 1fr}.meter-summary-grid>div:last-child{grid-column:1/-1}.meter-form-actions{align-items:stretch;flex-direction:column}.meter-form-actions>div{display:grid;grid-template-columns:1fr 1fr}.meter-list-section{padding:15px}.meter-list-heading{align-items:flex-start;flex-direction:column}.meter-filter{width:100%;justify-content:space-between}.meter-filter select{flex:1}.meter-kpis{gap:6px}.meter-kpis>div{padding:8px}}
