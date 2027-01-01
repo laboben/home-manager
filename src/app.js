@@ -6,7 +6,7 @@ import { renderDocuments, handleDocumentAction } from './documents.js';
 import { renderJournal, handleJournalAction } from './journal.js';
 import { renderHousehold, handleHouseholdAction } from './household.js';
 import { renderDashboard, renderStatistics } from './insights.js';
-import { renderSettings, handleSettingsAction, handleSettingsFileChange, loadNotificationPreferences, saveNotificationPreferences } from './settings.js';
+import { renderSettings, handleSettingsAction, handleSettingsFileChange, loadNotificationPreferences, saveNotificationPreferences, loadDashboardPreferences, saveDashboardPreferences, moveDashboardPreference } from './settings.js';
 
 const modules = [
   { id: 'dashboard', label: 'Vue d’ensemble', icon: '⌂', group: 'home' },
@@ -747,7 +747,7 @@ export function renderApp(session) {
   if (active === 'documents') renderDocuments(currentSession);
   if (active === 'journal') renderJournal(currentSession);
   if (active === 'foyer') renderHousehold(currentSession);
-  if (active === 'parametres') { document.querySelector('#page-body').innerHTML = renderSettings(currentSession); loadNotificationPreferences(currentSession); }
+  if (active === 'parametres') { document.querySelector('#page-body').innerHTML = renderSettings(currentSession); loadNotificationPreferences(currentSession); loadDashboardPreferences(currentSession); }
   observeMobileForms();
 }
 
@@ -784,6 +784,10 @@ document.addEventListener('submit', event => {
     event.preventDefault();
     saveNotificationPreferences(event.target, currentSession);
   }
+  if (event.target?.id === 'dashboard-preferences-form') {
+    event.preventDefault();
+    saveDashboardPreferences(event.target, currentSession);
+  }
 });
 document.addEventListener('change', event => {
   if (event.target?.id === 'backup-file') {
@@ -796,6 +800,8 @@ document.addEventListener('change', event => {
 });
 
 document.addEventListener('click', event => {
+  const dashboardMove = event.target.closest('[data-dashboard-move]');
+  if (dashboardMove) { event.preventDefault(); moveDashboardPreference(dashboardMove); return; }
   const page = event.target.closest('[data-page]');
   const action = event.target.closest('[data-action]');
   const searchResult=event.target.closest('[data-search-result]');
