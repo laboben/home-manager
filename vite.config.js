@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  base: '/',
+  base: '/home-manager/',
   build: {
     outDir: 'dist',
     emptyOutDir: true
