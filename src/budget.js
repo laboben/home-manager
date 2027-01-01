@@ -77,7 +77,7 @@ function annualBudgetMarkup(annualData, monthlyLimits, session) {
   const actualTotal=Object.values(actuals).reduce((sum,x)=>sum+x,0);
   const diff=plannedTotal-actualTotal;
   const savedCategoryTargets=annualData&&annualData.categoryTargets&&typeof annualData.categoryTargets==='object'?annualData.categoryTargets:{};
-  const categoryTargets=Object.fromEntries(categories.map(([key])=>[key,Number(savedCategoryTargets[key])>0?Number(savedCategoryTargets[key]):(Number(monthlyLimits[key])>0?Number(monthlyLimits[key])*12:0)]));
+  const categoryTargets=Object.fromEntries(categories.map(([key])=>[key,Object.prototype.hasOwnProperty.call(savedCategoryTargets,key)?Math.max(0,Number(savedCategoryTargets[key])||0):(Number(monthlyLimits[key])>0?Number(monthlyLimits[key])*12:0)]));
   const categoryActuals=Object.fromEntries(categories.map(([key])=>[key,items.filter(x=>String(x.date||'').slice(0,4)===String(year)&&(x.category||'other')===key).reduce((sum,x)=>sum+(Number(x.amount)||0),0)]));
   const categoryTargetTotal=Object.values(categoryTargets).reduce((sum,x)=>sum+x,0);
   const categoryActualTotal=Object.values(categoryActuals).reduce((sum,x)=>sum+x,0);
