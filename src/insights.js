@@ -185,7 +185,10 @@ function statisticsMarkup(data,period) {
   const docsSoon=expiryItems(data.documents,'expiryDate',60).length;
   const taskHistory=tasks.reduce((s,x)=>s+(Array.isArray(x.history)?x.history.filter(h=>inPeriod(h.date,start)).length:0),0);
   const monthlyMax=Math.max(1,...monthly.map(x=>x.amount));
+  const reportPeriod = period==='year'?'Année en cours':period==='all'?'Depuis le début':'12 derniers mois';
+  const reportDate = new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'long',year:'numeric'}).format(new Date());
   return `
+    <header class="print-report-header"><div class="print-brand">HOME MANAGER</div><div class="print-report-kicker">RAPPORT DU LOGEMENT</div><h1>Bilan de votre foyer</h1><p>${reportPeriod} · Édité le ${reportDate}</p></header>
     <section class="stats-toolbar"><div><label for="stats-period">Période analysée</label><select id="stats-period"><option value="12m" ${period==='12m'?'selected':''}>12 derniers mois</option><option value="year" ${period==='year'?'selected':''}>Année en cours</option><option value="all" ${period==='all'?'selected':''}>Depuis le début</option></select></div><span>Mis à jour à l’ouverture de la page</span><button class="secondary-btn" type="button" data-action="print-insights">Exporter le bilan PDF</button></section>
     <section class="stats-year-compare">
       <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">COMPARAISON ANNUELLE</p><h3>${new Date().getFullYear()-1} vs ${new Date().getFullYear()}</h3></div></div>
