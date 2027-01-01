@@ -5,7 +5,7 @@ import { renderProjects, handleProjectAction } from './projects.js';
 import { renderDocuments, handleDocumentAction } from './documents.js';
 import { renderJournal, handleJournalAction } from './journal.js';
 import { renderHousehold, handleHouseholdAction } from './household.js';
-import { renderDashboard, renderStatistics, renderHouseholdHistory, updateHouseholdHistoryFilter } from './insights.js';
+import { renderDashboard, renderStatistics, renderHouseholdHistory, updateHouseholdHistoryFilter, updateHouseholdHistorySearch } from './insights.js';
 import { renderSettings, handleSettingsAction, handleSettingsFileChange, loadNotificationPreferences, saveNotificationPreferences, loadDashboardPreferences, saveDashboardPreferences, moveDashboardPreference } from './settings.js';
 
 const modules = [
@@ -804,6 +804,7 @@ document.addEventListener('change', event => {
 
 document.addEventListener('change', event => {
   if(event.target.matches('#history-period,#history-type')) updateHouseholdHistoryFilter(event.target);
+  if(event.target.matches('#history-search')) updateHouseholdHistorySearch(event.target.value);
 });
 
 document.addEventListener('click', event => {
