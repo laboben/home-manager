@@ -50,6 +50,7 @@ let editingTaskId = null;
 let globalSearchData = null;
 let globalSearchPromise = null;
 let pendingSearchTarget = null;
+let globalSearchClickBound = false;
 
 function normalizeSearch(value) {
   return String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('fr');
@@ -103,9 +104,15 @@ function setupGlobalSearch() {
     try{await loadGlobalSearchData();renderGlobalSearchResults(query);}
     catch(error){panel.innerHTML='<p class="global-search-status">Recherche indisponible : '+escapeHtml(error.message)+'</p>';panel.hidden=false;}
   });
-  document.addEventListener('click',event=>{
-    if(!event.target.closest('.global-search-wrap')&&!event.target.closest('#global-search-results'))panel.hidden=true;
-  });
+  if(!globalSearchClickBound){
+    document.addEventListener('click',event=>{
+      if(!event.target.closest('.global-search-wrap')&&!event.target.closest('#global-search-results')){
+        const results=document.querySelector('#global-search-results');
+        if(results)results.hidden=true;
+      }
+    });
+    globalSearchClickBound=true;
+  }
 }
 function revealSearchTarget(root) {
   if(!pendingSearchTarget)return;
