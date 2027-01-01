@@ -40,7 +40,7 @@ function recurringExpensesMarkup() {
     const delta=Math.round((new Date(item.nextDate.getFullYear(),item.nextDate.getMonth(),item.nextDate.getDate())-new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()))/86400000);
     const when=delta===0?'Aujourd’hui':delta===1?'Demain':delta<0?'En retard':'Dans '+delta+' jours';
     const frequency={monthly:'Mensuelle',quarterly:'Trimestrielle',yearly:'Annuelle'}[item.recurrence]||'Récurrente';
-    return '<article class="recurring-expense-card"><div class="recurring-expense-main"><strong>'+esc(item.title)+'</strong><span>'+esc(frequency)+' · '+euro(item.amount)+'</span></div><div class="recurring-expense-date"><b>'+dateLabel(item.nextDate.getFullYear()+'-'+String(item.nextDate.getMonth()+1).padStart(2,'0')+'-'+String(item.nextDate.getDate()).padStart(2,'0'))+'</b><small>'+when+'</small></div></article>';
+    return '<article class="recurring-expense-card"><div class="recurring-expense-main"><strong>'+esc(item.title)+'</strong><span>'+esc(frequency)+' · '+euro(item.amount)+'</span><button class="secondary-btn recurring-pay-btn" type="button" data-action="pay-recurring-expense" data-id="'+esc(item.id)+'">Enregistrer comme payée</button></div><div class="recurring-expense-date"><b>'+dateLabel(item.nextDate.getFullYear()+'-'+String(item.nextDate.getMonth()+1).padStart(2,'0')+'-'+String(item.nextDate.getDate()).padStart(2,'0'))+'</b><small>'+when+'</small></div></article>';
   }).join('');
   return '<section class="panel recurring-expenses-panel"><div class="panel-heading"><div><p class="eyebrow">À ANTICIPER</p><h3>Prochaines échéances récurrentes</h3><p class="muted">Estimations calculées à partir de la date de la dernière dépense enregistrée.</p></div></div>'+(cards?'<div class="recurring-expenses-list">'+cards+'</div>':'<p class="budget-empty-note">Aucune dépense récurrente. Choisissez une fréquence mensuelle, trimestrielle ou annuelle lors de l’enregistrement d’une dépense.</p>')+'</section>';
 }
@@ -128,6 +128,23 @@ export async function handleBudgetAction(action,session) {
   const id=action.dataset.id;
   if(action.dataset.action==='retry-expenses')return renderBudget(session);
   if(action.dataset.action==='cancel-expense') { editingId=null;const host=document.querySelector('#page-body');const old=host&&host.querySelector('#expense-form');if(old){old.outerHTML=form({});host.querySelector('#expense-form').addEventListener('submit',e=>saveExpense(e,session));}return; }
+  if(action.dataset.action==='pay-recurring-expense') {
+    const item=items.find(x=>x.id===id);
+    if(!item)return;
+    const d=new Date(),today=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    editingId=null;
+    const host=document.querySelector('#page-body'),old=host&&host.querySelector('#expense-form');
+    if(old){
+      old.outerHTML=form({...item,date:today});
+      const nextForm=host.querySelector('#expense-form');
+      nextForm.addEventListener('submit',e=>saveExpense(e,session));
+      nextForm.scrollIntoView({behavior:'smooth',block:'start'});
+      nextForm.querySelector('[name="title"]')?.focus({preventScroll:true});
+      const message=nextForm.querySelector('#expense-message');
+      if(message)message.textContent='Vérifiez les informations puis validez pour enregistrer cette dépense.';
+    }
+    return;
+  }
   if(action.dataset.action==='edit-expense') {
     const item=items.find(x=>x.id===id);if(!item)return;editingId=id;
     const host=document.querySelector('#page-body'),old=host&&host.querySelector('#expense-form');if(old){old.outerHTML=form(item);host.querySelector('#expense-form').addEventListener('submit',e=>saveExpense(e,session));host.querySelector('#expense-form').scrollIntoView({behavior:'smooth',block:'start'});}return;
