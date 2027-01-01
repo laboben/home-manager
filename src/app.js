@@ -283,7 +283,7 @@ function equipmentForm(item = {}) {
       <section class="panel form-panel">
         <div class="form-section-heading"><div><p class="eyebrow">${editingEquipmentId ? 'MODIFICATION' : 'NOUVEL ÉQUIPEMENT'}</p><h3>${editingEquipmentId ? 'Modifier l’équipement' : 'Ajouter un équipement'}</h3></div>${editingEquipmentId ? '<span class="soft-tag">Édition</span>' : ''}</div>
         <div class="form-grid">
-          ${field('Nom de l’équipement', 'name', item.name || '', 'text', 'required maxlength="100" placeholder="Ex. Réfrigérateur") }
+          ${field('Nom de l’équipement', 'name', item.name || '', 'text', 'required maxlength="100" placeholder="Ex. Réfrigérateur"')}
           ${selectField('Catégorie', 'category', item.category || 'appliance', categories)}
           ${selectField('Pièce associée', 'roomId', item.roomId || '', roomOptions)}
           ${field('Marque', 'brand', item.brand || '', 'text', 'maxlength="80"')}
