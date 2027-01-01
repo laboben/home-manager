@@ -1,4 +1,4 @@
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, setDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, setDoc, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from './firebase.js';
 import { renderBudget, handleBudgetAction } from './budget.js';
 import { renderProjects, handleProjectAction } from './projects.js';
@@ -454,13 +454,15 @@ async function renderEquipements() {
   try {
     const householdId = currentSession.householdId;
     if (!householdId) throw new Error('Aucun foyer actif dans votre session. Reconnectez-vous.');
-    const [equipmentSnapshot, roomSnapshot] = await Promise.all([
+    const [equipmentSnapshot, roomSnapshot, taskSnapshot] = await Promise.all([
       getDocs(collection(db, 'households', householdId, 'equipment')),
-      getDocs(collection(db, 'households', householdId, 'rooms'))
+      getDocs(collection(db, 'households', householdId, 'rooms')),
+      getDocs(collection(db, 'households', householdId, 'tasks'))
     ]);
     if (!document.querySelector('#page-body')) return;
     equipmentRooms = roomSnapshot.docs.map(item => ({id:item.id, ...item.data()})).sort((x,y) => String(x.name || '').localeCompare(String(y.name || ''), 'fr'));
     equipmentCache = equipmentSnapshot.docs.map(item => ({id:item.id, ...item.data()})).sort((x,y) => String(x.name || '').localeCompare(String(y.name || ''), 'fr'));
+    taskCache = taskSnapshot.docs.map(item => ({id:item.id, ...item.data()}));
     const roomName = id => equipmentRooms.find(room => room.id === id)?.name || '';
     host.innerHTML = `
       <section class="equipment-summary"><div><strong>${equipmentCache.length}</strong><span>${equipmentCache.length > 1 ? 'équipements enregistrés' : 'équipement enregistré'}</span></div><p class="muted">L’inventaire est partagé avec les membres de votre foyer.</p></section>
@@ -470,7 +472,8 @@ async function renderEquipements() {
         <article class="equipment-card" data-search-id="${escapeHtml(item.id)}">
           <div class="equipment-card-icon">⌘</div><div class="equipment-card-main"><h4>${escapeHtml(item.name || 'Équipement sans nom')}</h4><p>${escapeHtml(equipmentCategoryLabel(item.category))}</p>
           <div class="equipment-meta">${roomName(item.roomId) ? `<span>⌂ ${escapeHtml(roomName(item.roomId))}</span>` : ''}${item.brand ? `<span>${escapeHtml(item.brand)}${item.model ? ' · ' + escapeHtml(item.model) : ''}</span>` : item.model ? `<span>${escapeHtml(item.model)}</span>` : ''}${item.purchaseDate ? `<span>Achat : ${escapeHtml(item.purchaseDate)}</span>` : ''}${item.warrantyEnd ? `<span>Garantie : ${escapeHtml(item.warrantyEnd)}</span>` : ''}</div>
-          ${item.serialNumber || item.notes ? `<details class="mobile-card-details"><summary>Voir les détails complémentaires</summary>${item.serialNumber ? `<p class="equipment-detail">N° de série : ${escapeHtml(item.serialNumber)}</p>` : ''}${item.notes ? `<p class="equipment-notes">${escapeHtml(item.notes)}</p>` : ''}</details>` : ''}</div>
+          ${item.serialNumber || item.notes ? `<details class="mobile-card-details"><summary>Voir les détails complémentaires</summary>${item.serialNumber ? `<p class="equipment-detail">N° de série : ${escapeHtml(item.serialNumber)}</p>` : ''}${item.notes ? `<p class="equipment-notes">${escapeHtml(item.notes)}</p>` : ''}</details>` : ''}
+          ${(() => { const linked=taskCache.filter(task=>task.equipmentId===item.id); return `<details class="task-history equipment-maintenance-history"><summary>Entretien associé (${linked.length})</summary>${linked.length ? `<ul>${linked.map(task=>`<li><button type="button" class="link-button" data-overview-result data-page="entretien" data-overview-id="${escapeHtml(task.id)}">${escapeHtml(task.title||'Tâche sans titre')} · ${task.status==='done'?'Terminée':task.status==='in_progress'?'En cours':'À faire'}${task.nextDue?' · échéance '+escapeHtml(task.nextDue):''}</button></li>`).join('')}</ul>` : '<p class="muted">Aucune tâche d’entretien associée à cet équipement.</p>'}</details>`; })()}</div>
           <div class="equipment-card-actions"><button class="secondary-btn" type="button" data-action="edit-equipment" data-equipment-id="${escapeHtml(item.id)}">Modifier</button><button class="danger-btn" type="button" data-action="delete-equipment" data-equipment-id="${escapeHtml(item.id)}">Supprimer</button></div>
         </article>`).join('')}</div>` : '<div class="empty-equipment"><div class="empty-illustration">⌘</div><h4>Aucun équipement pour le moment</h4><p>Ajoutez vos appareils et installations à l’aide du formulaire ci-dessus.</p></div>'}
       </section>`;
@@ -530,9 +533,15 @@ function editEquipment(id) {
 }
 async function deleteEquipment(id) {
   const item = equipmentCache.find(entry => entry.id === id);
-  if (!item || !confirm(`Supprimer l’équipement « ${item.name} » ? Cette action est définitive.`)) return;
+  if (!item) return;
+  const linkedTasks=taskCache.filter(task=>task.equipmentId===id);
+  const warning=linkedTasks.length?` ${linkedTasks.length} tâche(s) d’entretien associée(s) seront conservées mais détachées de cet équipement.`:'';
+  if (!confirm(`Supprimer l’équipement « ${item.name} » ? Cette action est définitive.${warning}`)) return;
   try {
-    await deleteDoc(doc(db, 'households', currentSession.householdId, 'equipment', id));
+    const batch=writeBatch(db);
+    linkedTasks.forEach(task=>batch.update(doc(db,'households',currentSession.householdId,'tasks',task.id),{equipmentId:'',updatedAt:serverTimestamp()}));
+    batch.delete(doc(db, 'households', currentSession.householdId, 'equipment', id));
+    await batch.commit();
     await renderEquipements();
   } catch (error) {
     alert(`Suppression impossible : ${error.message}`);
@@ -569,6 +578,7 @@ function taskForm(task = {}) {
           ${field('Intitulé de la tâche','title',task.title || '','text','required maxlength="120" placeholder="Ex. Nettoyer les filtres de la VMC"')}
           ${selectField('Catégorie','category',task.category || 'cleaning',taskCategories)}
           ${selectField('Pièce associée','roomId',task.roomId || '',roomOptions)}
+          ${selectField('Équipement associé','equipmentId',task.equipmentId || '',[['','Aucun équipement associé'],...equipmentCache.map(item=>[item.id,item.name||'Équipement sans nom'])])}
           ${selectField('Fréquence','frequency',task.frequency || 'once',taskFrequencies)}
           ${field('Dernière réalisation','lastDone',task.lastDone || '','date')}
           ${field('Prochaine échéance','nextDue',task.nextDue || '','date')}
@@ -588,9 +598,10 @@ async function renderEntretien() {
   try {
     const householdId = currentSession.householdId;
     if (!householdId) throw new Error('Aucun foyer actif dans votre session. Reconnectez-vous.');
-    const [taskSnapshot, roomSnapshot] = await Promise.all([
+    const [taskSnapshot, roomSnapshot, equipmentSnapshot] = await Promise.all([
       getDocs(collection(db,'households',householdId,'tasks')),
-      getDocs(collection(db,'households',householdId,'rooms'))
+      getDocs(collection(db,'households',householdId,'rooms')),
+      getDocs(collection(db,'households',householdId,'equipment'))
     ]);
     if (!document.querySelector('#page-body')) return;
     equipmentRooms = roomSnapshot.docs.map(item => ({id:item.id,...item.data()})).sort((a,b) => String(a.name || '').localeCompare(String(b.name || ''),'fr'));
@@ -599,7 +610,9 @@ async function renderEntretien() {
       if (!b.nextDue) return -1;
       return String(a.nextDue).localeCompare(String(b.nextDue));
     });
+    equipmentCache = equipmentSnapshot.docs.map(item=>({id:item.id,...item.data()})).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'fr'));
     const roomName = id => equipmentRooms.find(room => room.id === id)?.name || '';
+    const equipmentName = id => equipmentCache.find(item=>item.id===id)?.name || '';
     const counts = {todo:taskCache.filter(t=>t.status!=='done').length, late:taskCache.filter(t=>t.status!=='done' && t.nextDue && t.nextDue < new Date().toISOString().slice(0,10)).length};
     host.innerHTML = `
       <section class="task-summary"><div><strong>${taskCache.length}</strong><span>${taskCache.length > 1 ? 'tâches planifiées' : 'tâche planifiée'}</span></div><div><strong>${counts.todo}</strong><span>à réaliser</span></div><div><strong>${counts.late}</strong><span>en retard</span></div></section>
@@ -608,7 +621,7 @@ async function renderEntretien() {
       ${taskCache.length ? `<div class="task-grid">${taskCache.map(task => `
         <article class="task-card ${task.status === 'done' ? 'is-done' : ''}" data-search-id="${escapeHtml(task.id)}">
           <div class="task-card-main"><div class="task-title-row"><h4>${escapeHtml(task.title || 'Tâche sans titre')}</h4><span class="task-status status-${escapeHtml(task.status || 'todo')}">${task.status === 'done' ? 'Terminée' : task.status === 'in_progress' ? 'En cours' : 'À faire'}</span></div>
-          <p>${escapeHtml(taskCategoryLabel(task.category))} · ${escapeHtml(taskFrequencyLabel(task.frequency))}${roomName(task.roomId) ? ' · '+escapeHtml(roomName(task.roomId)) : ''}</p>
+          <p>${escapeHtml(taskCategoryLabel(task.category))} · ${escapeHtml(taskFrequencyLabel(task.frequency))}${roomName(task.roomId) ? ' · '+escapeHtml(roomName(task.roomId)) : ''}${equipmentName(task.equipmentId) ? ' · Équipement : '+escapeHtml(equipmentName(task.equipmentId)) : ''}</p>
           <div class="task-meta"><span>Prochaine échéance : ${taskDate(task.nextDue)}</span>${task.lastDone ? `<span>Dernière réalisation : ${taskDate(task.lastDone)}</span>` : ''}<span>Priorité : ${task.priority === 'high' ? 'Haute' : task.priority === 'low' ? 'Basse' : 'Normale'}</span></div>
           ${task.notes ? `<details class="mobile-card-details"><summary>Voir les consignes</summary><p class="task-notes">${escapeHtml(task.notes)}</p></details>` : ''}
           ${Array.isArray(task.history) && task.history.length ? `<details class="task-history"><summary>Historique (${task.history.length})</summary><ul>${task.history.slice().reverse().map(entry=>`<li>${taskDate(entry.date)}${entry.note ? ' — '+escapeHtml(entry.note) : ''}</li>`).join('')}</ul></details>` : ''}
