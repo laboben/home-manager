@@ -1078,3 +1078,38 @@ p,small,strong,span,h1,h2,h3,h4,label{overflow-wrap:anywhere}
 .meter-disclaimer{margin:12px 2px}
 @media(max-width:850px){.meter-grid{grid-template-columns:1fr}}
 @media(max-width:700px){.meter-summary-grid{grid-template-columns:1fr 1fr}.meter-summary-grid>div:last-child{grid-column:1/-1}.meter-form-actions{align-items:stretch;flex-direction:column}.meter-form-actions>div{display:grid;grid-template-columns:1fr 1fr}.meter-list-section{padding:15px}.meter-list-heading{align-items:flex-start;flex-direction:column}.meter-filter{width:100%;justify-content:space-between}.meter-filter select{flex:1}.meter-kpis{gap:6px}.meter-kpis>div{padding:8px}}
+
+
+/* Bibliothèque de tâches d'entretien */
+.task-library{margin:0 0 18px;padding:20px;border:1px solid var(--line);border-radius:13px;background:var(--surface);box-shadow:var(--shadow)}
+.task-library-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.task-library-heading h3{margin:2px 0 5px;font:700 16px Manrope,sans-serif}
+.task-library-heading .muted{margin:0;max-width:620px;font-size:11px;line-height:1.55}
+.task-library-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.task-library-controls .form-field{min-width:0}
+.task-library-controls .form-field>span{font-size:10px}
+.task-library-controls input,.task-library-controls select{width:100%;min-width:0;min-height:40px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--text);font:inherit;font-size:12px}
+.task-library-list{display:grid;gap:6px;max-height:520px;overflow:auto;padding:2px 4px 2px 0}
+.task-library-row{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(125px,165px);align-items:center;gap:10px;padding:10px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);cursor:pointer}
+.task-library-row[hidden]{display:none}
+.task-library-row>input{width:17px;height:17px;accent-color:var(--accent)}
+.task-library-copy{display:grid;gap:3px;min-width:0}
+.task-library-copy strong{font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+.task-library-copy small{font-size:9px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.task-library-row select{width:100%;min-width:0;min-height:36px;padding:7px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--text);font:inherit;font-size:10px}
+.task-library-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:13px;border-top:1px solid var(--line)}
+.task-library-footer>span{font-size:11px;color:var(--muted);font-weight:600}
+.task-library-note,.task-library-message{margin:10px 0 0;color:var(--muted);font-size:10px;line-height:1.55}
+.task-library-message{color:var(--accent-strong);font-weight:700}
+.task-library-footer button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:700px){
+ .task-library{padding:14px}
+ .task-library-heading{gap:8px}
+ .task-library-heading .soft-tag{white-space:nowrap}
+ .task-library-controls{grid-template-columns:1fr 1fr;gap:8px}
+ .task-library-controls .form-field:first-child{grid-column:1/-1}
+ .task-library-row{grid-template-columns:19px minmax(0,1fr);gap:8px;padding:9px}
+ .task-library-row select{grid-column:2;max-width:100%}
+ .task-library-footer{align-items:stretch;flex-direction:column}
+ .task-library-footer button{width:100%}
+}
