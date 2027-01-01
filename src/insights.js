@@ -1,0 +1,213 @@
+import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
+import { db } from './firebase.js';
+
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const euro = value => new Intl.NumberFormat('fr-FR', {style:'currency', currency:'EUR', maximumFractionDigits:0}).format(Number(value) || 0);
+const number = value => new Intl.NumberFormat('fr-FR', {maximumFractionDigits:1}).format(Number(value) || 0);
+const dateKey = date => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+const parseDate = value => {
+  if (!value) return null;
+  const d = value instanceof Date ? value : new Date(`${value}T12:00:00`);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+const dateLabel = value => {
+  const d = parseDate(value);
+  return d ? new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'short',year:'numeric'}).format(d) : 'Date non définie';
+};
+const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const daysFromToday = value => {
+  const d = parseDate(value);
+  if (!d) return null;
+  const t = today();
+  return Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate()) - t) / 86400000);
+};
+const monthKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+const monthLabel = d => new Intl.DateTimeFormat('fr-FR',{month:'short'}).format(d);
+const categoryLabels = {
+  housing:'Logement / crédit', energy:'Énergie / eau', insurance:'Assurances', taxes:'Impôts / taxes',
+  maintenance:'Entretien / réparations', equipment:'Équipements / mobilier', works:'Travaux',
+  subscriptions:'Abonnements', other:'Autre'
+};
+const taskLabels = {cleaning:'Nettoyage',heating:'Chauffage / climatisation',plumbing:'Plomberie',electrical:'Électricité',garden:'Jardin / extérieur',safety:'Sécurité',appliance:'Équipements',other:'Autre'};
+const projectLabels = {planned:'À préparer',in_progress:'En cours',paused:'En pause',completed:'Terminé',cancelled:'Abandonné'};
+
+async function loadData(session) {
+  if (!session?.householdId) throw new Error('Aucun foyer actif. Reconnectez-vous.');
+  const base = ['rooms','equipment','tasks','expenses','projects','documents','journal'];
+  const [profileSnap, ...snaps] = await Promise.all([
+    getDoc(doc(db,'households',session.householdId,'profile','main')),
+    ...base.map(name => getDocs(collection(db,'households',session.householdId,name)))
+  ]);
+  const result = Object.fromEntries(base.map((name,i) => [name,snaps[i].docs.map(x => ({id:x.id,...x.data()}))]));
+  result.profile = profileSnap.exists() ? profileSnap.data() : {};
+  return result;
+}
+function card(label,value,detail,icon,page) {
+  return `<button class="insight-card" type="button" data-page="${page}"><span class="insight-card-top"><span>${label}</span><b>${icon}</b></span><strong>${value}</strong><small>${detail}</small></button>`;
+}
+function barRows(rows, valueKey, labelKey, formatter = number, limit = 6) {
+  const selected = rows.slice(0,limit);
+  const max = Math.max(1,...selected.map(x => Number(x[valueKey]) || 0));
+  if (!selected.length) return '<p class="chart-empty">Pas encore de données pour cette période.</p>';
+  return `<div class="hm-bars">${selected.map(row => {
+    const value = Number(row[valueKey]) || 0;
+    return `<div class="hm-bar-row"><div class="hm-bar-label"><span>${esc(row[labelKey])}</span><b>${formatter(value)}</b></div><div class="hm-bar-track"><span style="width:${Math.max(0,Math.min(100,value/max*100))}%"></span></div></div>`;
+  }).join('')}</div>`;
+}
+function monthlyExpenses(expenses, months = 12) {
+  const now = new Date();
+  const values = [];
+  for (let i=months-1;i>=0;i--) {
+    const d = new Date(now.getFullYear(),now.getMonth()-i,1);
+    const key = monthKey(d);
+    const amount = expenses.filter(x => String(x.date || '').slice(0,7) === key).reduce((s,x)=>s+(Number(x.amount)||0),0);
+    values.push({key,label:monthLabel(d),amount});
+  }
+  return values;
+}
+function upcomingItems(data) {
+  return data.tasks.filter(x => x.status !== 'done' && x.nextDue)
+    .map(x => ({...x,delta:daysFromToday(x.nextDue)}))
+    .filter(x => x.delta !== null && x.delta <= 30)
+    .sort((a,b)=>String(a.nextDue).localeCompare(String(b.nextDue))).slice(0,5);
+}
+function expiryItems(items, field, limit = 60) {
+  return items.filter(x => x[field]).map(x => ({...x,delta:daysFromToday(x[field])}))
+    .filter(x => x.delta !== null && x.delta >= 0 && x.delta <= limit)
+    .sort((a,b)=>a.delta-b.delta);
+}
+function dashboardMarkup(data) {
+  const now = new Date(), month = monthKey(now);
+  const expensesMonth = data.expenses.filter(x=>String(x.date||'').slice(0,7)===month).reduce((s,x)=>s+(Number(x.amount)||0),0);
+  const overdue = data.tasks.filter(x=>x.status!=='done' && x.nextDue && x.nextDue<dateKey(today())).length;
+  const activeProjects = data.projects.filter(x=>['planned','in_progress','paused'].includes(x.status)).length;
+  const nextTasks = upcomingItems(data);
+  const warranties = expiryItems(data.equipment,'warrantyEnd',60).slice(0,3);
+  const documents = expiryItems(data.documents,'expiryDate',60).slice(0,3);
+  const area = data.profile.area ? `${number(data.profile.area)} m²` : 'Surface non renseignée';
+  const address = [data.profile.address,data.profile.postalCode,data.profile.city].filter(Boolean).join(', ');
+  const spend12 = monthlyExpenses(data.expenses).reduce((s,x)=>s+x.amount,0);
+  const recent = data.journal.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,4);
+  const projects = data.projects.filter(x=>['planned','in_progress','paused'].includes(x.status)).slice(0,3);
+  return `
+    <section class="dashboard-welcome"><div><p class="eyebrow">VOTRE ESPACE MAISON</p><h2>Bienvenue chez vous <span>✦</span></h2><p class="muted">Les informations essentielles de votre logement, actualisées depuis votre foyer.</p></div><div class="date-chip">${new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(now)}</div></section>
+    <section class="insight-grid">
+      ${card('Pièces',data.rooms.length,area,'▦','pieces')}
+      ${card('Équipements',data.equipment.length,'Dans votre inventaire','⌘','equipements')}
+      ${card('Tâches en attente',data.tasks.filter(x=>x.status!=='done').length,overdue ? `${overdue} en retard` : 'Aucun retard','✓','entretien')}
+      ${card('Dépenses du mois',euro(expensesMonth),`${euro(spend12)} sur 12 mois`,'€','budget')}
+    </section>
+    <section class="dashboard-columns">
+      <article class="panel insight-panel"><div class="panel-heading"><div><p class="eyebrow">VOTRE LOGEMENT</p><h3>${esc(data.profile.name || 'Mon logement')}</h3></div><button class="text-link" data-page="logement">Modifier →</button></div><div class="home-facts"><span>${esc(data.profile.propertyType==='apartment'?'Appartement':data.profile.propertyType==='house'?'Maison':'Logement')}</span><span>${esc(area)}</span><span>${esc(data.profile.energyClass ? 'DPE '+data.profile.energyClass : 'DPE non renseigné')}</span></div><p class="muted">${esc(address || 'Ajoutez votre adresse dans la fiche logement.')}</p><div class="panel-footnote">${data.rooms.length} pièce(s) · ${data.equipment.length} équipement(s) · ${activeProjects} projet(s) actif(s)</div></article>
+      <article class="panel insight-panel"><div class="panel-heading"><div><p class="eyebrow">À SURVEILLER</p><h3>Prochaines échéances</h3></div><button class="text-link" data-page="entretien">Voir tout →</button></div>
+        ${nextTasks.length ? `<div class="insight-list">${nextTasks.map(x=>`<div class="insight-list-row"><span class="list-marker ${x.delta<0?'is-late':''}">✓</span><span><b>${esc(x.title)}</b><small>${x.delta<0?'En retard':x.delta===0?'Aujourd’hui':`Dans ${x.delta} jour(s)`} · ${dateLabel(x.nextDue)}</small></span></div>`).join('')}</div>` : '<p class="chart-empty">Aucune tâche à échéance dans les 30 prochains jours.</p>'}
+        ${overdue ? `<p class="alert-note">${overdue} tâche(s) en retard à traiter.</p>` : ''}
+      </article>
+    </section>
+    <section class="dashboard-columns">
+      <article class="panel insight-panel"><div class="panel-heading"><div><p class="eyebrow">BUDGET DU LOGEMENT</p><h3>Dépenses sur 12 mois</h3></div><button class="text-link" data-page="statistiques">Statistiques →</button></div>
+        ${barRows(monthlyExpenses(data.expenses), 'amount','label',euro,12)}
+      </article>
+      <article class="panel insight-panel"><div class="panel-heading"><div><p class="eyebrow">TRAVAUX & PROJETS</p><h3>Projets à suivre</h3></div><button class="text-link" data-page="travaux">Voir tout →</button></div>
+        ${projects.length ? `<div class="insight-list">${projects.map(x=>`<div class="insight-list-row"><span class="list-marker">⚒</span><span><b>${esc(x.title)}</b><small>${esc(projectLabels[x.status]||'À suivre')} · ${euro(x.spent)} dépensés / ${euro(x.budget)} prévus</small></span></div>`).join('')}</div>` : '<p class="chart-empty">Aucun projet en cours ou à préparer.</p>'}
+      </article>
+    </section>
+    <section class="dashboard-columns">
+      <article class="panel insight-panel"><div class="panel-heading"><div><p class="eyebrow">GARANTIES</p><h3>Échéances des équipements</h3></div><button class="text-link" data-page="equipements">Inventaire →</button></div>
+        ${warranties.length ? `<div class="insight-list">${warranties.map(x=>`<div class="insight-list-row"><span class="list-marker">⌘</span><span><b>${esc(x.name)}</b><small>Fin de garantie : ${dateLabel(x.warrantyEnd)}</small></span></div>`).join('')}</div>` : '<p class="chart-empty">Aucune garantie n’expire dans les 60 prochains jours.</p>'}
+      </article>
+      <article class="panel insight-panel"><div class="panel-heading"><div><p class="eyebrow">DOCUMENTS</p><h3>Échéances administratives</h3></div><button class="text-link" data-page="documents">Documents →</button></div>
+        ${documents.length ? `<div class="insight-list">${documents.map(x=>`<div class="insight-list-row"><span class="list-marker">▧</span><span><b>${esc(x.title)}</b><small>Échéance : ${dateLabel(x.expiryDate)}</small></span></div>`).join('')}</div>` : '<p class="chart-empty">Aucun document n’expire dans les 60 prochains jours.</p>'}
+      </article>
+    </section>
+    <article class="panel insight-panel"><div class="panel-heading"><div><p class="eyebrow">VIE DE LA MAISON</p><h3>Activités récentes</h3></div><button class="text-link" data-page="journal">Ouvrir le journal →</button></div>
+      ${recent.length ? `<div class="insight-list recent-list">${recent.map(x=>`<div class="insight-list-row"><span class="list-marker">•</span><span><b>${esc(x.title)}</b><small>${dateLabel(x.date)}${Number(x.cost)>0?' · '+euro(x.cost):''}</small></span></div>`).join('')}</div>` : '<p class="chart-empty">Le journal de la maison est encore vide.</p>'}
+    </article>`;
+}
+function periodStart(period) {
+  const now = new Date();
+  if (period === 'year') return new Date(now.getFullYear(),0,1);
+  if (period === 'all') return null;
+  return new Date(now.getFullYear(),now.getMonth()-11,1);
+}
+function inPeriod(value,start) {
+  const d=parseDate(value);
+  return d && (!start || d >= start);
+}
+function statisticsMarkup(data,period) {
+  const start=periodStart(period), expenses=data.expenses.filter(x=>inPeriod(x.date,start));
+  const tasks=data.tasks, projects=data.projects, equipment=data.equipment;
+  const total=expenses.reduce((s,x)=>s+(Number(x.amount)||0),0);
+  const categories=Object.entries(expenses.reduce((acc,x)=>{const k=x.category||'other';acc[k]=(acc[k]||0)+(Number(x.amount)||0);return acc;},{}))
+    .map(([key,amount])=>({label:categoryLabels[key]||'Autre',amount})).sort((a,b)=>b.amount-a.amount);
+  const monthly=monthlyExpenses(data.expenses,12);
+  const completed=tasks.filter(x=>x.status==='done').length;
+  const overdue=tasks.filter(x=>x.status!=='done' && x.nextDue && x.nextDue<dateKey(today())).length;
+  const taskTotal=tasks.length, taskRate=taskTotal?Math.round(completed/taskTotal*100):0;
+  const projectBudget=projects.reduce((s,x)=>s+(Number(x.budget)||0),0);
+  const projectSpent=projects.reduce((s,x)=>s+(Number(x.spent)||0),0);
+  const equipmentValue=equipment.reduce((s,x)=>s+(Number(x.purchasePrice)||0),0);
+  const topEquipment=equipment.slice().sort((a,b)=>(Number(b.purchasePrice)||0)-(Number(a.purchasePrice)||0)).slice(0,5);
+  const costliestTasks=tasks.slice().sort((a,b)=>(Array.isArray(b.history)?b.history.length:0)-(Array.isArray(a.history)?a.history.length:0)).slice(0,5);
+  const journal=data.journal.filter(x=>inPeriod(x.date,start));
+  const journalCosts=journal.reduce((s,x)=>s+(Number(x.cost)||0),0);
+  const docsExpired=data.documents.filter(x=>x.expiryDate && daysFromToday(x.expiryDate)<0).length;
+  const docsSoon=expiryItems(data.documents,'expiryDate',60).length;
+  const taskHistory=tasks.reduce((s,x)=>s+(Array.isArray(x.history)?x.history.filter(h=>inPeriod(h.date,start)).length:0),0);
+  const monthlyMax=Math.max(1,...monthly.map(x=>x.amount));
+  return `
+    <section class="stats-toolbar"><label for="stats-period">Période analysée</label><select id="stats-period"><option value="12m" ${period==='12m'?'selected':''}>12 derniers mois</option><option value="year" ${period==='year'?'selected':''}>Année en cours</option><option value="all" ${period==='all'?'selected':''}>Depuis le début</option></select><span>Mis à jour à l’ouverture de la page</span></section>
+    <section class="stats-kpi-grid">
+      <article class="stats-kpi"><span>Dépenses enregistrées</span><strong>${euro(total)}</strong><small>${expenses.length} opération(s) sur la période</small></article>
+      <article class="stats-kpi"><span>Tâches réalisées</span><strong>${taskRate} %</strong><small>${completed} terminée(s) sur ${taskTotal}</small></article>
+      <article class="stats-kpi"><span>Retards d’entretien</span><strong>${overdue}</strong><small>À faire ou en cours</small></article>
+      <article class="stats-kpi"><span>Valeur d’achat inventaire</span><strong>${euro(equipmentValue)}</strong><small>${equipment.length} équipement(s) renseigné(s)</small></article>
+    </section>
+    <section class="stats-chart-grid">
+      <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">ÉVOLUTION</p><h3>Dépenses mensuelles</h3></div><span class="soft-tag">12 mois glissants</span></div><div class="monthly-chart">${monthly.map(x=>`<div class="monthly-column"><div class="monthly-value">${x.amount?euro(x.amount):'—'}</div><div class="monthly-bar-area"><span style="height:${Math.max(2,x.amount/monthlyMax*100)}%"></span></div><small>${esc(x.label)}</small></div>`).join('')}</div></article>
+      <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">RÉPARTITION</p><h3>Dépenses par catégorie</h3></div></div>${barRows(categories,'amount','label',euro,9)}</article>
+    </section>
+    <section class="stats-chart-grid">
+      <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">ENTRETIEN</p><h3>État des tâches</h3></div><button class="text-link" data-page="entretien">Gérer →</button></div>
+        <div class="stats-split"><div><strong>${completed}</strong><span>Terminées</span></div><div><strong>${tasks.filter(x=>x.status==='in_progress').length}</strong><span>En cours</span></div><div><strong>${tasks.filter(x=>x.status!=='done'&&x.status!=='in_progress').length}</strong><span>À faire</span></div></div><p class="stats-explain">${taskHistory} réalisation(s) historisée(s) sur la période · ${overdue} retard(s) actuellement.</p>
+        ${costliestTasks.length?barRows(costliestTasks.map(x=>({label:x.title||'Tâche',amount:Array.isArray(x.history)?x.history.length:0})),'amount','label',v=>`${v} fois`,5):'<p class="chart-empty">Aucune tâche enregistrée.</p>'}
+      </article>
+      <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">TRAVAUX</p><h3>Budget des projets</h3></div><button class="text-link" data-page="travaux">Voir les projets →</button></div>
+        <div class="stats-budget"><div><span>Budget prévisionnel cumulé</span><strong>${euro(projectBudget)}</strong></div><div><span>Dépenses engagées</span><strong>${euro(projectSpent)}</strong></div><div><span>Écart restant</span><strong>${euro(projectBudget-projectSpent)}</strong></div></div>
+        ${barRows(Object.entries(projects.reduce((a,x)=>{const k=x.status||'planned';a[k]=(a[k]||0)+1;return a;},{})).map(([k,v])=>({label:projectLabels[k]||k,count:v})).sort((a,b)=>b.count-a.count),'count','label',v=>`${v} projet(s)`,5)}
+      </article>
+    </section>
+    <section class="stats-chart-grid">
+      <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">ÉQUIPEMENTS</p><h3>Équipements les plus coûteux</h3></div><button class="text-link" data-page="equipements">Inventaire →</button></div>
+        ${topEquipment.length?barRows(topEquipment.map(x=>({label:x.name||'Équipement',amount:Number(x.purchasePrice)||0})),'amount','label',euro,5):'<p class="chart-empty">Aucun prix d’achat renseigné.</p>'}
+        <p class="stats-explain">${expiryItems(equipment,'warrantyEnd',60).length} garantie(s) arrivent à échéance dans les 60 jours.</p>
+      </article>
+      <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">DOCUMENTS & JOURNAL</p><h3>Suivi administratif</h3></div><button class="text-link" data-page="documents">Documents →</button></div>
+        <div class="stats-split"><div><strong>${data.documents.length}</strong><span>Documents</span></div><div><strong>${docsSoon}</strong><span>Échéances proches</span></div><div><strong>${docsExpired}</strong><span>Expirés</span></div></div><div class="stats-budget"><div><span>Événements du journal</span><strong>${journal.length}</strong></div><div><span>Coûts du journal</span><strong>${euro(journalCosts)}</strong></div><div><span>Surface renseignée</span><strong>${data.profile.area?number(data.profile.area)+' m²':'—'}</strong></div></div>
+      </article>
+    </section>
+    <p class="stats-disclaimer">Les statistiques reflètent uniquement les informations saisies dans Home Manager. Les montants des projets et du journal sont présentés séparément des dépenses pour éviter les doubles comptes.</p>`;
+}
+async function renderWithState(session, host, render) {
+  host.innerHTML='<section class="panel loading-panel">Calcul des indicateurs de votre foyer…</section>';
+  try {
+    const data=await loadData(session);
+    if (!document.querySelector('#page-body')) return;
+    render(data);
+  } catch(error) {
+    host.innerHTML=`<section class="panel error-panel"><h3>Impossible de charger les indicateurs</h3><p>${esc(error.message)}</p><button class="secondary-btn" data-action="retry-insights">Réessayer</button></section>`;
+  }
+}
+export async function renderDashboard(session) {
+  const host=document.querySelector('#page-body');
+  if(!host)return;
+  await renderWithState(session,host,data=>{host.innerHTML=dashboardMarkup(data);});
+}
+export async function renderStatistics(session, period='12m') {
+  const host=document.querySelector('#page-body');
+  if(!host)return;
+  await renderWithState(session,host,data=>{
+    host.innerHTML=statisticsMarkup(data,period);
+    host.querySelector('#stats-period')?.addEventListener('change',event=>renderStatistics(session,event.target.value));
+  });
+}
