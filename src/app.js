@@ -5,6 +5,7 @@ import { renderProjects, handleProjectAction } from './projects.js';
 import { renderDocuments, handleDocumentAction } from './documents.js';
 import { renderJournal, handleJournalAction } from './journal.js';
 import { renderHousehold, handleHouseholdAction } from './household.js';
+import { renderDashboard, renderStatistics } from './insights.js';
 
 const modules = [
   { id: 'dashboard', label: 'Vue d’ensemble', icon: '⌂', group: 'home' },
@@ -64,29 +65,6 @@ function navGroup(group, label) {
   return `<div class="nav-group"><p class="nav-caption">${label}</p>${modules.filter(m => m.group === group).map(m =>
     `<button class="nav-link ${active === m.id ? 'active' : ''}" data-page="${m.id}" type="button"><span class="nav-icon">${m.icon}</span><span>${m.label}</span></button>`
   ).join('')}</div>`;
-}
-function dashboard() {
-  return `
-    <section class="welcome-row">
-      <div><p class="eyebrow">VOTRE ESPACE MAISON</p><h2>Bienvenue chez vous <span>✦</span></h2><p class="muted">Tout ce qui concerne votre logement, au même endroit.</p></div>
-      <div class="date-chip" id="today"></div>
-    </section>
-    <section class="stats-grid">
-      <article class="stat-card"><div class="stat-top"><span>Pièces</span><span class="stat-icon">▦</span></div><strong>—</strong><small>À renseigner</small></article>
-      <article class="stat-card"><div class="stat-top"><span>Équipements</span><span class="stat-icon">⌘</span></div><strong>—</strong><small>À inventorier</small></article>
-      <article class="stat-card"><div class="stat-top"><span>Tâches à venir</span><span class="stat-icon">✓</span></div><strong>—</strong><small>À planifier</small></article>
-      <article class="stat-card"><div class="stat-top"><span>Dépenses du mois</span><span class="stat-icon">€</span></div><strong>—</strong><small>À suivre</small></article>
-    </section>
-    <section class="dashboard-grid">
-      <article class="panel overview-panel"><div class="panel-heading"><div><p class="eyebrow">VOTRE LOGEMENT</p><h3>Ma maison</h3></div><span class="soft-tag">À configurer</span></div><div class="empty-state"><div class="empty-illustration">⌂</div><h4>Commençons par votre logement</h4><p>Ajoutez les informations principales pour construire votre espace maison.</p><button class="primary-btn" data-page="logement">Configurer mon logement <span>→</span></button></div></article>
-      <article class="panel quick-panel"><div class="panel-heading"><div><p class="eyebrow">ACCÈS RAPIDE</p><h3>Raccourcis</h3></div></div><div class="quick-links">
-        <button data-page="entretien"><span class="quick-icon">✓</span><span><b>Ajouter une tâche</b><small>Entretien et rappels</small></span><i>→</i></button>
-        <button data-page="equipements"><span class="quick-icon">⌘</span><span><b>Ajouter un équipement</b><small>Inventaire de la maison</small></span><i>→</i></button>
-        <button data-page="budget"><span class="quick-icon">€</span><span><b>Enregistrer une dépense</b><small>Suivi du budget</small></span><i>→</i></button>
-        <button data-page="documents"><span class="quick-icon">▧</span><span><b>Ajouter un document</b><small>Factures et justificatifs</small></span><i>→</i></button>
-      </div></article>
-    </section>
-    <section class="panel next-panel"><div class="panel-heading"><div><p class="eyebrow">ORGANISATION</p><h3>Votre espace est prêt à être configuré</h3></div></div><p class="muted">Les modules sont en place. Les formulaires, les données et les synchronisations Firebase seront ajoutés progressivement.</p></section>`;
 }
 function field(label, name, value = '', type = 'text', extra = '') {
   return `<label class="form-field"><span>${label}</span><input name="${name}" type="${type}" value="${escapeHtml(value ?? '')}" ${extra}></label>`;
@@ -566,7 +544,7 @@ async function saveLogement(event) {
   }
 }
 function pageContent() {
-  if (active === 'dashboard') return dashboard();
+  if (active === 'dashboard' || active === 'statistiques') return '';
   if (active === 'logement' || active === 'pieces' || active === 'equipements' || active === 'entretien' || active === 'budget' || active === 'travaux' || active === 'documents' || active === 'journal' || active === 'foyer') return '';
   const [title, description] = titles[active];
   const module = modules.find(m => m.id === active);
@@ -591,6 +569,8 @@ export function renderApp(session) {
     </div>`;
   const today = document.querySelector('#today');
   if (today) today.textContent = new Intl.DateTimeFormat('fr-FR', {weekday:'long', day:'numeric', month:'long', year:'numeric'}).format(new Date());
+  if (active === 'dashboard') renderDashboard(currentSession);
+  if (active === 'statistiques') renderStatistics(currentSession);
   if (active === 'logement') renderLogement();
   if (active === 'pieces') renderPieces();
   if (active === 'equipements') renderEquipements();
@@ -616,6 +596,10 @@ document.addEventListener('click', event => {
     if (action.dataset.action === 'theme') {
       const current = getTheme();
       applyTheme(current === 'dark' ? 'light' : current === 'light' ? 'system' : 'dark');
+    }
+    if (action.dataset.action === 'retry-insights') {
+      if (active === 'statistiques') renderStatistics(currentSession);
+      else renderDashboard(currentSession);
     }
     if (action.dataset.action === 'retry-home') renderLogement();
     if (action.dataset.action === 'retry-rooms') renderPieces();
