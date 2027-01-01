@@ -77,8 +77,9 @@ function pageContent() {
   const [title, description] = titles[active];
   return `<section class="module-intro"><div class="module-symbol">${modules.find(m => m.id === active).icon}</div><div><p class="eyebrow">MODULE HOME MANAGER</p><h2>${title}</h2><p class="muted">${description}</p></div></section><section class="panel module-placeholder"><div class="empty-illustration">${modules.find(m => m.id === active).icon}</div><h3>Votre espace ${title.toLowerCase()}</h3><p>Ce module sera développé dans une prochaine étape. Sa structure est déjà intégrée à Home Manager.</p><button class="secondary-btn" data-page="dashboard">Retour au tableau de bord</button></section>`;
 }
-export function renderApp() {
+export function renderApp(session = {}) {
   applyTheme(getTheme());
+  window.homeManagerSession = session;
   document.querySelector('#app').innerHTML = `
     <div class="app-shell">
       <aside class="sidebar ${sidebarOpen ? 'open' : ''}" id="sidebar">
