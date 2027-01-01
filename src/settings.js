@@ -1,9 +1,11 @@
-import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
 import { db } from './firebase.js';
 
 const collections = ['rooms', 'equipment', 'tasks', 'expenses', 'projects', 'documents', 'journal', 'members', 'settings'];
+const restorableCollections = ['rooms', 'equipment', 'tasks', 'expenses', 'projects', 'documents', 'journal', 'settings'];
+let pendingRestore = null;
 
-function serializable(value) {
+function escapeHtml(value = '') { return String(value).replace(/[&<>\"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[char])); }\n\nfunction serializable(value) {
   if (value === null || value === undefined) return value ?? null;
   if (value instanceof Date) return value.toISOString();
   if (typeof value?.toDate === 'function') return value.toDate().toISOString();
@@ -32,6 +34,13 @@ export function renderSettings(session = {}) {
         <div class="settings-backup-info"><strong>Contenu de la sauvegarde</strong><p>Logement, pièces, équipements, entretien, dépenses, budgets, projets, documents, journal et membres du foyer.</p><small>La sauvegarde est générée à la demande. Elle ne modifie aucune donnée dans votre compte.</small></div>
         <button class="primary-btn settings-export-btn" type="button" data-action="export-household-backup">↓ Télécharger la sauvegarde</button>
         <p id="backup-status" class="settings-status" role="status" aria-live="polite"></p>
+        <div class="settings-restore-divider"></div>
+        <div class="settings-card-heading"><span class="settings-card-icon">↥</span><div><h3>Restaurer une sauvegarde</h3><p class="muted">Importer les données d’un fichier JSON Home Manager.</p></div></div>
+        <label class="settings-file-label" for="backup-file">Choisir un fichier de sauvegarde</label>
+        <input id="backup-file" class="settings-file-input" type="file" accept=".json,application/json">
+        <div id="restore-preview" class="settings-restore-preview" hidden></div>
+        <button class="primary-btn settings-restore-btn" id="restore-backup-button" type="button" data-action="restore-household-backup" disabled>Restaurer les données sélectionnées</button>
+        <p id="restore-status" class="settings-status" role="status" aria-live="polite"></p>
       ` : '<p class="settings-readonly-note">Seul un administrateur du foyer peut exporter une sauvegarde complète.</p>'}
     </section>
     <section class="panel settings-card">
@@ -43,9 +52,48 @@ export function renderSettings(session = {}) {
     </section>`;
 }
 
+export async function handleSettingsFileChange(file, session = {}) {
+  pendingRestore = null;
+  const preview = document.querySelector('#restore-preview');
+  const button = document.querySelector('#restore-backup-button');
+  const status = document.querySelector('#restore-status');
+  if (button) button.disabled = true;
+  if (!file) { if (preview) preview.hidden = true; return; }
+  try {
+    if (file.size > 10 * 1024 * 1024) throw new Error('Le fichier dépasse la limite de 10 Mo.');
+    const backup = JSON.parse(await file.text());
+    if (backup.format !== 'home-manager-backup' || backup.formatVersion !== 1 || !backup.data || typeof backup.data !== 'object') {
+      throw new Error('Ce fichier ne correspond pas à une sauvegarde Home Manager reconnue.');
+    }
+    if (!session.householdId || backup.household?.id !== session.householdId) {
+      throw new Error('Cette sauvegarde ne correspond pas au foyer actuellement connecté.');
+    }
+    for (const name of restorableCollections) {
+      if (name === 'settings') {
+        if (backup.data.settings !== undefined && (!Array.isArray(backup.data.settings) || backup.data.settings.some(row => !row || typeof row.id !== 'string'))) throw new Error('La section des paramètres est invalide.');
+      } else if (backup.data[name] !== undefined && (!Array.isArray(backup.data[name]) || backup.data[name].some(row => !row || typeof row.id !== 'string' || !row.id || typeof row !== 'object'))) {
+        throw new Error('La section « ' + name + ' » est invalide.');
+      }
+    }
+    if (backup.data.profile !== null && backup.data.profile !== undefined && (typeof backup.data.profile !== 'object' || Array.isArray(backup.data.profile))) throw new Error('La fiche du logement est invalide.');
+    pendingRestore = backup;
+    const counts = restorableCollections.reduce((sum, name) => sum + (Array.isArray(backup.data[name]) ? backup.data[name].length : 0), 0);
+    if (preview) {
+      preview.hidden = false;
+      preview.innerHTML = '<strong>Fichier vérifié : ' + escapeHtml(file.name) + '</strong><p>Foyer : ' + escapeHtml(backup.household?.name || 'Mon foyer') + '</p><p>' + counts + ' enregistrement(s) à importer dans ' + restorableCollections.length + ' rubriques.</p><small>Les éléments existants portant le même identifiant seront mis à jour. Les autres seront conservés. Les membres et leurs accès ne seront jamais modifiés.</small>';
+    }
+    if (button) button.disabled = false;
+    if (status) status.textContent = 'Fichier valide. Vérifiez le récapitulatif avant de lancer la restauration.';
+  } catch (error) {
+    if (preview) { preview.hidden = false; preview.textContent = error.message; }
+    if (status) status.textContent = 'Import impossible.';
+  }
+}
+
 export async function handleSettingsAction(action, session = {}) {
-  if (action.dataset.action !== 'export-household-backup') return;
-  const status = document.querySelector('#backup-status');
+  if (!['export-household-backup', 'restore-household-backup'].includes(action.dataset.action)) return;
+  const restoring = action.dataset.action === 'restore-household-backup';
+  const status = document.querySelector(restoring ? '#restore-status' : '#backup-status');
   const button = action;
   if (session.role !== 'admin') {
     if (status) status.textContent = 'Cette action est réservée aux administrateurs.';
@@ -54,6 +102,36 @@ export async function handleSettingsAction(action, session = {}) {
   const householdId = session.householdId;
   if (!householdId) {
     if (status) status.textContent = 'Aucun foyer actif.';
+    return;
+  }
+  if (restoring) {
+    if (!pendingRestore) { if (status) status.textContent = 'Sélectionnez d’abord un fichier valide.'; return; }
+    const confirmed = window.confirm('Confirmer la restauration ? Les éléments portant le même identifiant seront mis à jour. Les autres données actuelles seront conservées. Les membres et leurs accès ne seront pas modifiés.');
+    if (!confirmed) return;
+    button.disabled = true;
+    button.textContent = 'Restauration en cours…';
+    try {
+      const backup = pendingRestore;
+      const base = ['households', householdId];
+      let restored = 0;
+      if (backup.data.profile) { await setDoc(doc(db, ...base, 'profile', 'main'), backup.data.profile, { merge: true }); restored++; }
+      for (const name of restorableCollections) {
+        const rows = Array.isArray(backup.data[name]) ? backup.data[name] : [];
+        for (let i = 0; i < rows.length; i += 20) {
+          await Promise.all(rows.slice(i, i + 20).map(row => setDoc(doc(db, ...base, name, row.id), Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'id')), { merge: true })));
+          restored += rows.slice(i, i + 20).length;
+        }
+      }
+      if (status) status.textContent = 'Restauration terminée : ' + restored + ' élément(s) importé(s). Les données non présentes dans la sauvegarde ont été conservées.';
+      pendingRestore = null;
+      const fileInput = document.querySelector('#backup-file'); if (fileInput) fileInput.value = '';
+      const preview = document.querySelector('#restore-preview'); if (preview) preview.hidden = true;
+    } catch (error) {
+      if (status) status.textContent = 'Restauration interrompue : ' + error.message + '. Certaines données ont peut-être déjà été importées.';
+    } finally {
+      button.disabled = true;
+      button.textContent = 'Restaurer les données sélectionnées';
+    }
     return;
   }
   button.disabled = true;
