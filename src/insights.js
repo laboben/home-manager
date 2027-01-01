@@ -139,12 +139,21 @@ function yearTotal(expenses, year) {
   return expenses.filter(x => String(x.date || '').slice(0,4) === String(year))
     .reduce((sum,x)=>sum+(Number(x.amount)||0),0);
 }
-function monthlyCategoryMarkup(expenses) {
+function monthlyCategoryMarkup(expenses, period) {
   const now = new Date();
-  const months = Array.from({length:12},(_,i)=>new Date(now.getFullYear(),i,1));
+  const currentMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  let firstMonth;
+  if (period === 'year') firstMonth = new Date(now.getFullYear(), 0, 1);
+  else if (period === 'all') {
+    const dates = expenses.map(x => String(x.date || '').slice(0, 7)).filter(x => /^\\d{4}-\\d{2}$/.test(x)).sort();
+    firstMonth = dates.length ? new Date(Number(dates[0].slice(0,4)), Number(dates[0].slice(5,7))-1, 1) : currentMonth;
+  } else firstMonth = new Date(now.getFullYear(), now.getMonth()-11, 1);
+  const months = [];
+  for (let d = new Date(firstMonth); d <= currentMonth; d.setMonth(d.getMonth()+1)) months.push(new Date(d));
   const keys = [...new Set(expenses.map(x=>x.category||'other'))];
   const palette = ['#6477d8','#299b70','#d69a42','#8d65bd','#4d9db3','#d16f78','#8b929d','#b2a34b','#4f7c9e'];
-  const max = Math.max(1,...months.map(d=>expenses.filter(x=>String(x.date||'').slice(0,7)===monthKey(d)).reduce((sum,x)=>sum+(Number(x.amount)||0),0)));
+  const totals = months.map(d=>expenses.filter(x=>String(x.date||'').slice(0,7)===monthKey(d)).reduce((sum,x)=>sum+(Number(x.amount)||0),0));
+  const max = Math.max(1,...totals);
   const legend = keys.map((key,i)=>'<span class="category-legend-item"><i style="background:'+palette[i%palette.length]+'"></i>'+esc(categoryLabels[key]||'Autre')+'</span>').join('');
   const rows = months.map(d=>{
     const key=monthKey(d), entries=keys.map((category,i)=>({category,i,amount:expenses.filter(x=>String(x.date||'').slice(0,7)===key && (x.category||'other')===category).reduce((sum,x)=>sum+(Number(x.amount)||0),0)}));
@@ -153,7 +162,6 @@ function monthlyCategoryMarkup(expenses) {
   }).join('');
   return (legend?'<div class="category-legend">'+legend+'</div>':'')+'<div class="category-month-chart">'+rows+'</div>';
 }
-
 
 function projectBudgetMarkup(projects) {
   if (!projects.length) return '<p class="chart-empty">Aucun projet enregistré.</p>';
@@ -208,7 +216,7 @@ function statisticsMarkup(data,period) {
       <article class="stats-kpi"><span>Projection annuelle</span><strong>${annualForecast===null?'—':euro(annualForecast)}</strong><small>${annualForecast===null?'Disponible après 3 mois de données':`Estimation sur ${elapsedMonths} mois écoulés`}</small></article>
     </section>
     <section class="stats-chart-grid">
-      <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">DÉTAIL MENSUEL</p><h3>Dépenses par mois et catégorie</h3></div></div>${monthlyCategoryMarkup(data.expenses.filter(x=>inPeriod(x.date,periodStart('year'))))}</article>
+      <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">DÉTAIL MENSUEL</p><h3>Dépenses par mois et catégorie</h3></div></div>${monthlyCategoryMarkup(expenses,period)}</article>
       <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">ÉVOLUTION</p><h3>Dépenses mensuelles</h3></div><span class="soft-tag">12 mois glissants</span></div><div class="monthly-chart">${monthly.map(x=>`<div class="monthly-column"><div class="monthly-value">${x.amount?euro(x.amount):'—'}</div><div class="monthly-bar-area"><span style="height:${Math.max(2,x.amount/monthlyMax*100)}%"></span></div><small>${esc(x.label)}</small></div>`).join('')}</div></article>
       <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">RÉPARTITION</p><h3>Dépenses par catégorie</h3></div></div>${barRows(categories,'amount','label',euro,9)}</article>
     </section>
