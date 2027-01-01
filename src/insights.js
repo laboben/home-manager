@@ -15,7 +15,7 @@ const activityDate = value => {
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
   if (typeof value.toDate === 'function') return value.toDate();
   if (typeof value === 'object' && typeof value.seconds === 'number') return new Date(value.seconds * 1000);
-  const d = new Date(value);
+  const d = typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) ? new Date(value+'T12:00:00') : new Date(value);
   return Number.isNaN(d.getTime()) ? null : d;
 };
 const dateLabel = value => {
