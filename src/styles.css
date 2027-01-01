@@ -294,3 +294,12 @@
   .stats-kpi-grid{grid-template-columns:repeat(4,1fr)!important}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+
+.project-budget-list{display:grid;gap:14px;margin-top:16px}
+.project-budget-row{display:grid;gap:6px}
+.project-budget-heading{display:flex;justify-content:space-between;gap:10px;font-size:10px}
+.project-budget-heading b{overflow-wrap:anywhere}
+.project-budget-heading span,.project-budget-row small{color:var(--muted);font-size:10px}
+.project-budget-track{height:10px;border-radius:6px;background:var(--surface-2);overflow:hidden}
+.project-budget-track i{height:100%;display:block;border-radius:6px;background:var(--green)}
