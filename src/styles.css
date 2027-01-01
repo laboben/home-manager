@@ -807,3 +807,29 @@ p,small,strong,span,h1,h2,h3,h4,label{overflow-wrap:anywhere}
   .notification-button{flex-basis:36px;width:36px;height:36px}
   .notification-bell-icon{width:18px;height:18px}
 }
+
+
+/* Paramètres et sauvegarde du foyer */
+.settings-intro{display:flex;align-items:center;gap:16px;margin-bottom:18px;padding:22px}
+.settings-intro-icon,.settings-card-icon{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border-radius:14px;background:var(--surface-2);color:var(--muted);font-size:22px}
+.settings-intro h2,.settings-card h3{margin:0 0 5px}
+.settings-intro p:last-child,.settings-card p{margin-bottom:0}
+.settings-card{margin-bottom:16px;padding:22px}
+.settings-card-heading{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.settings-card-heading>div{min-width:0}
+.settings-backup-info{padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);margin-bottom:16px}
+.settings-backup-info p{margin:7px 0;color:var(--text)}
+.settings-backup-info small,.settings-points{color:var(--muted);line-height:1.6}
+.settings-export-btn{min-height:46px}
+.settings-status{min-height:20px;margin-top:12px;color:var(--muted);font-size:13px}
+.settings-readonly-note{padding:12px 14px;border-radius:10px;background:var(--surface-2);color:var(--muted)}
+.settings-points{padding-left:20px;margin:0}
+.settings-points li+li{margin-top:7px}
+.settings-about{display:flex;align-items:center;justify-content:space-between;gap:12px}
+@media(max-width:700px){
+  .settings-intro,.settings-card{padding:16px}
+  .settings-intro{align-items:flex-start;gap:12px}
+  .settings-intro-icon,.settings-card-icon{flex-basis:40px;width:40px;height:40px}
+  .settings-card-heading{align-items:flex-start;gap:11px}
+  .settings-export-btn{width:100%}
+}
