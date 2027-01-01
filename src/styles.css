@@ -1024,3 +1024,6 @@ p,small,strong,span,h1,h2,h3,h4,label{overflow-wrap:anywhere}
   body.printing-household-history .history-activity-row time{color:#18212b!important}
   body.printing-household-history .history-activity-arrow{display:none!important}
 }
+
+/* Liens entre les équipements et leurs interventions */
+.equipment-maintenance-history{margin-top:12px;padding-top:9px;border-top:1px solid var(--line)}.equipment-maintenance-history ul{list-style:none;padding:0;margin:7px 0 0}.equipment-maintenance-history li{margin:5px 0}.equipment-maintenance-history .link-button{border:0;padding:0;background:transparent;color:var(--accent-strong);font-size:11px;text-align:left;text-decoration:underline;text-underline-offset:2px;line-height:1.5}.equipment-maintenance-history .muted{font-size:10px;margin:7px 0 0;line-height:1.5}
