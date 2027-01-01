@@ -47,6 +47,75 @@ let equipmentRooms = [];
 let editingEquipmentId = null;
 let taskCache = [];
 let editingTaskId = null;
+let globalSearchData = null;
+let globalSearchPromise = null;
+let pendingSearchTarget = null;
+
+function normalizeSearch(value) {
+  return String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('fr');
+}
+async function loadGlobalSearchData() {
+  if (globalSearchData) return globalSearchData;
+  if (globalSearchPromise) return globalSearchPromise;
+  const householdId = currentSession.householdId;
+  if (!householdId) throw new Error('Aucun foyer actif.');
+  globalSearchPromise = Promise.all([
+    ['expenses','budget','Dépense'],['equipment','equipements','Équipement'],
+    ['tasks','entretien','Tâche'],['documents','documents','Document'],
+    ['projects','travaux','Projet']
+  ].map(async ([collectionName,page,label]) => {
+    const snap = await getDocs(collection(db,'households',householdId,collectionName));
+    return snap.docs.map(item => ({id:item.id,page,label,data:item.data()}));
+  })).then(groups => { globalSearchData=groups.flat(); return globalSearchData; })
+    .catch(error => { globalSearchPromise=null; throw error; });
+  return globalSearchPromise;
+}
+function renderGlobalSearchResults(query) {
+  const panel=document.querySelector('#global-search-results');
+  if(!panel)return;
+  const q=normalizeSearch(query).trim();
+  if(!q){panel.hidden=true;panel.innerHTML='';return;}
+  if(!globalSearchData){panel.hidden=false;panel.innerHTML='<p class="global-search-status">Recherche en cours…</p>';return;}
+  const terms=q.split(/\\s+/).filter(Boolean);
+  const results=globalSearchData.map(item=>{
+    const d=item.data;
+    const title=d.title||d.name||'Sans titre';
+    const searchable=normalizeSearch(Object.entries(d).filter(([key,value])=>key!=='id'&&typeof value!=='object').map(([,value])=>value).join(' '));
+    return {...item,title,searchable};
+  }).filter(item=>terms.every(term=>item.searchable.includes(term)))
+    .sort((a,b)=>String(b.data.updatedAt?.seconds||b.data.createdAt?.seconds||0).localeCompare(String(a.data.updatedAt?.seconds||a.data.createdAt?.seconds||0)))
+    .slice(0,15);
+  panel.innerHTML=results.length?'<p class="global-search-caption">'+results.length+' résultat(s)'+(results.length===15?' · 15 maximum':'')+'</p>'+results.map(item=>'<button type="button" class="global-search-result" data-search-result data-search-page="'+item.page+'" data-search-id="'+escapeHtml(item.id)+'"><span class="global-search-result-icon">'+({Dépense:'€',Équipement:'⌘',Tâche:'✓',Document:'▧',Projet:'⚒'}[item.label])+'</span><span><b>'+escapeHtml(item.title)+'</b><small>'+item.label+' · '+escapeHtml(item.data.category||item.data.date||item.data.status||'Ouvrir la fiche')+'</small></span><span class="global-search-arrow">›</span></button>').join(''):'<p class="global-search-status">Aucun résultat. Essayez un autre mot-clé.</p>';
+  panel.hidden=false;
+}
+function setupGlobalSearch() {
+  const input=document.querySelector('#global-search');
+  const panel=document.querySelector('#global-search-results');
+  if(!input||!panel)return;
+  input.addEventListener('focus',async()=>{
+    if(!input.value.trim())return;
+    renderGlobalSearchResults(input.value);
+  });
+  input.addEventListener('input',async()=>{
+    const query=input.value;
+    if(!query.trim()){renderGlobalSearchResults('');return;}
+    panel.hidden=false;panel.innerHTML='<p class="global-search-status">Recherche en cours…</p>';
+    try{await loadGlobalSearchData();renderGlobalSearchResults(query);}
+    catch(error){panel.innerHTML='<p class="global-search-status">Recherche indisponible : '+escapeHtml(error.message)+'</p>';panel.hidden=false;}
+  });
+  document.addEventListener('click',event=>{
+    if(!event.target.closest('.global-search-wrap')&&!event.target.closest('#global-search-results'))panel.hidden=true;
+  });
+}
+function revealSearchTarget(root) {
+  if(!pendingSearchTarget)return;
+  const target=root.querySelector('[data-search-id="'+CSS.escape(pendingSearchTarget.id)+'"]');
+  if(!target)return;
+  target.scrollIntoView({behavior:'smooth',block:'center'});
+  target.classList.add('search-result-highlight');
+  pendingSearchTarget=null;
+}
+
 
 function getTheme() {
   return localStorage.getItem('hm-theme') || 'system';
@@ -563,7 +632,7 @@ export function renderApp(session) {
       </aside>
       <div class="sidebar-backdrop ${sidebarOpen ? 'visible' : ''}" data-action="close-menu"></div>
       <main class="main-area">
-        <header class="topbar"><div class="topbar-left"><button class="icon-btn menu-btn" data-action="toggle-menu" aria-label="Ouvrir le menu">☰</button><span class="breadcrumb">Mon espace <b>/</b> ${titles[active][0]}</span></div><div class="topbar-actions"><span class="connection-label"><span class="status-dot"></span> Espace personnel</span><button class="theme-btn" data-action="theme" aria-label="Changer le thème">◐ <span>Thème</span></button><button class="avatar" data-page="foyer" aria-label="Membres du foyer">HM</button></div></header>
+        <header class="topbar"><div class="topbar-left"><button class="icon-btn menu-btn" data-action="toggle-menu" aria-label="Ouvrir le menu">☰</button><span class="breadcrumb">Mon espace <b>/</b> ${titles[active][0]}</span></div><div class="topbar-actions"><label class="global-search-wrap"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Rechercher…" autocomplete="off" aria-label="Rechercher dans Home Manager"><kbd>⌕</kbd></label><span class="connection-label"><span class="status-dot"></span> Espace personnel</span><button class="theme-btn" data-action="theme" aria-label="Changer le thème">◐ <span>Thème</span></button><button class="avatar" data-page="foyer" aria-label="Membres du foyer">HM</button></div></header><div id="global-search-results" class="global-search-results" hidden></div>
         <div class="page-content"><div class="page-heading"><div><h1>${titles[active][0]}</h1><p>${titles[active][1]}</p></div></div><div id="page-body">${pageContent()}</div><footer>Home Manager <span>·</span> Votre maison, simplement organisée.</footer></div>
       </main>
       <nav class="mobile-bottom-nav" aria-label="Navigation rapide">
@@ -574,6 +643,7 @@ export function renderApp(session) {
         <button class="mobile-nav-link mobile-nav-menu" data-action="toggle-menu" type="button" aria-label="Ouvrir toutes les rubriques"><span class="mobile-nav-icon">☰</span><span>Menu</span></button>
       </nav>
     </div>`;
+  setupGlobalSearch();
   const today = document.querySelector('#today');
   if (today) today.textContent = new Intl.DateTimeFormat('fr-FR', {weekday:'long', day:'numeric', month:'long', year:'numeric'}).format(new Date());
   if (active === 'dashboard') renderDashboard(currentSession);
@@ -614,13 +684,26 @@ function observeMobileForms() {
   if (!host) return;
   if (mobileFormObserver) mobileFormObserver.disconnect();
   enhanceMobileForms(host);
-  mobileFormObserver = new MutationObserver(() => enhanceMobileForms(host));
+  mobileFormObserver = new MutationObserver(() => { enhanceMobileForms(host); revealSearchTarget(host); });
   mobileFormObserver.observe(host, { childList: true, subtree: true });
 }
 
 document.addEventListener('click', event => {
   const page = event.target.closest('[data-page]');
   const action = event.target.closest('[data-action]');
+  const searchResult=event.target.closest('[data-search-result]');
+  if(searchResult){
+    event.preventDefault();
+    pendingSearchTarget={id:searchResult.dataset.searchId};
+    active=searchResult.dataset.searchPage;
+    sidebarOpen=false;
+    const input=document.querySelector('#global-search');
+    if(input)input.value='';
+    const panel=document.querySelector('#global-search-results');
+    if(panel)panel.hidden=true;
+    window.scrollTo(0,0);
+    renderApp();
+  }
   if (page) {
     event.preventDefault();
     active = page.dataset.page;
