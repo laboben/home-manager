@@ -1,4 +1,4 @@
-import { addDoc, collection, deleteDoc, doc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from './firebase.js';
 
 let items = [];
@@ -9,6 +9,22 @@ const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c =>
 const euro = value => new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(Number(value)||0);
 const dateLabel = value => value ? new Intl.DateTimeFormat('fr-FR').format(new Date(value+'T12:00:00')) : '—';
 const options = (list, selected) => list.map(pair => '<option value="'+pair[0]+'" '+(selected===pair[0]?'selected':'')+'>'+pair[1]+'</option>').join('');
+function monthlyBudgetMarkup(limits, session) {
+  const now=new Date(), month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  const spent=Object.fromEntries(categories.map(([key])=>[key,items.filter(x=>(x.date||'').slice(0,7)===month&&(x.category||'other')===key).reduce((sum,x)=>sum+(Number(x.amount)||0),0)]));
+  const configured=categories.filter(([key])=>Number(limits[key])>0);
+  const isAdmin=session.role==='admin';
+  const fields=categories.map(([key,label])=>'<label class="form-field budget-limit-field"><span>'+esc(label)+'</span><div class="budget-input-wrap"><input name="'+key+'" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Aucun plafond" value="'+(Number(limits[key])>0?esc(limits[key]):'')+'" '+(!isAdmin?'disabled':'')+'><span>€/mois</span></div></label>').join('');
+  const cards=configured.map(([key,label])=>{
+    const cap=Number(limits[key]),amount=spent[key]||0,ratio=amount/cap*100,over=amount>cap,near=ratio>=80&&!over;
+    const status=over?'Dépassé':near?'Attention':'Dans le budget';
+    return '<article class="monthly-budget-card '+(over?'is-over':near?'is-near':'')+'"><div class="monthly-budget-heading"><strong>'+esc(label)+'</strong><span>'+status+'</span></div><div class="monthly-budget-amounts"><b>'+euro(amount)+'</b><span>sur '+euro(cap)+'</span></div><div class="monthly-budget-track"><i style="width:'+Math.min(100,ratio)+'%"></i></div><small>'+(over?'Dépassement de '+euro(amount-cap):'Reste '+euro(Math.max(0,cap-amount)))+'</small></article>';
+  }).join('');
+  return '<section class="panel monthly-budgets-panel"><div class="panel-heading"><div><p class="eyebrow">PILOTAGE DU MOIS</p><h3>Budgets mensuels par catégorie</h3><p class="muted">Dépenses de '+new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric'}).format(now)+'. Alerte à 80 % du plafond.</p></div></div>'+
+    (configured.length?'<div class="monthly-budget-grid">'+cards+'</div>':'<p class="budget-empty-note">Aucun plafond mensuel défini pour le moment.</p>')+
+    (isAdmin?'<form id="monthly-budget-form"><div class="budget-limits-grid">'+fields+'</div><div class="budget-form-footer"><p id="budget-save-message" class="save-message">Les plafonds sont partagés avec les membres du foyer.</p><button class="primary-btn" type="submit">Enregistrer les plafonds</button></div></form>':'<p class="budget-readonly-note">Seul un administrateur peut modifier les plafonds mensuels.</p>')+
+    '</section>';
+}
 function form(item) {
   const d = new Date();
   const today = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -29,20 +45,34 @@ export async function renderBudget(session) {
   editingId=null;
   try {
     if(!session.householdId)throw new Error('Aucun foyer actif. Reconnectez-vous.');
-    const snap=await getDocs(collection(db,'households',session.householdId,'expenses'));
+    const [snap,budgetSnap]=await Promise.all([getDocs(collection(db,'households',session.householdId,'expenses')),getDoc(doc(db,'households',session.householdId,'settings','monthlyBudgets'))]);
     items=snap.docs.map(x=>Object.assign({id:x.id},x.data())).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+    const budgetLimits=budgetSnap.exists()&&budgetSnap.data().limits&&typeof budgetSnap.data().limits==='object'?budgetSnap.data().limits:{};
     const now=new Date(), month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0'), year=String(now.getFullYear());
     const totalMonth=items.filter(x=>(x.date||'').slice(0,7)===month).reduce((s,x)=>s+(Number(x.amount)||0),0);
     const totalYear=items.filter(x=>(x.date||'').startsWith(year)).reduce((s,x)=>s+(Number(x.amount)||0),0);
-    host.innerHTML='<section class="expense-summary"><div><strong>'+euro(totalMonth)+'</strong><span>Dépenses du mois</span></div><div><strong>'+euro(totalYear)+'</strong><span>Dépenses de l’année</span></div><div><strong>'+items.length+'</strong><span>Dépenses enregistrées</span></div></section>'+form({})+
+    host.innerHTML=monthlyBudgetMarkup(budgetLimits,session)+'<section class="expense-summary"><div><strong>'+euro(totalMonth)+'</strong><span>Dépenses du mois</span></div><div><strong>'+euro(totalYear)+'</strong><span>Dépenses de l’année</span></div><div><strong>'+items.length+'</strong><span>Dépenses enregistrées</span></div></section>'+form({})+
       '<section class="expense-list-section"><div class="panel-heading"><div><p class="eyebrow">HISTORIQUE</p><h3>Vos dépenses</h3></div><span class="soft-tag">'+items.length+' opération(s)</span></div>'+
       (items.length?'<div class="expense-table-wrap"><table class="expense-table"><thead><tr><th>Date</th><th>Dépense</th><th>Catégorie</th><th>Paiement</th><th class="amount-cell">Montant</th><th>Actions</th></tr></thead><tbody>'+
       items.map(x=>'<tr><td>'+dateLabel(x.date)+'</td><td><strong>'+esc(x.title)+'</strong>'+(x.notes?'<small>'+esc(x.notes)+'</small>':'')+'</td><td>'+esc((categories.find(c=>c[0]===x.category)||categories[8])[1])+'</td><td>'+esc((methods.find(m=>m[0]===x.paymentMethod)||methods[5])[1])+'</td><td class="amount-cell">'+euro(x.amount)+'</td><td><div class="expense-actions"><button class="secondary-btn" type="button" data-action="edit-expense" data-id="'+esc(x.id)+'">Modifier</button><button class="danger-btn" type="button" data-action="delete-expense" data-id="'+esc(x.id)+'">Supprimer</button></div></td></tr>').join('')+
       '</tbody></table></div>':'<div class="empty-expenses"><div class="empty-illustration">€</div><h4>Aucune dépense enregistrée</h4><p>Ajoutez votre première dépense pour commencer le suivi du budget.</p></div>')+'</section>';
     host.querySelector('#expense-form').addEventListener('submit',e=>saveExpense(e,session));
+    host.querySelector('#monthly-budget-form')?.addEventListener('submit',e=>saveMonthlyBudgets(e,session));
   } catch(error) {
     host.innerHTML='<section class="panel error-panel"><h3>Impossible de charger les dépenses</h3><p>'+esc(error.message)+'</p><button class="secondary-btn" data-action="retry-expenses">Réessayer</button></section>';
   }
+}
+async function saveMonthlyBudgets(event,session) {
+  event.preventDefault();
+  const formEl=event.currentTarget,button=formEl.querySelector('[type="submit"]'),message=formEl.querySelector('#budget-save-message');
+  if(session.role!=='admin')return;
+  const limits={};
+  for(const [key] of categories){const raw=String(new FormData(formEl).get(key)||'').trim();if(!raw)continue;const value=Number(raw);if(!Number.isFinite(value)||value<=0){message.textContent='Chaque plafond doit être un montant supérieur à 0 €.';message.className='save-message error';return;}limits[key]=Math.round(value*100)/100;}
+  button.disabled=true;button.textContent='Enregistrement…';
+  try {
+    await setDoc(doc(db,'households',session.householdId,'settings','monthlyBudgets'),{limits,updatedAt:serverTimestamp(),updatedBy:session.user&&session.user.uid||null});
+    await renderBudget(session);
+  } catch(error){message.textContent='Enregistrement impossible : '+error.message;message.className='save-message error';button.disabled=false;button.textContent='Réessayer';}
 }
 async function saveExpense(event,session) {
   event.preventDefault();
