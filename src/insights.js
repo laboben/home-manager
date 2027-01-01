@@ -134,6 +134,26 @@ function inPeriod(value,start) {
   const d=parseDate(value);
   return d && (!start || d >= start);
 }
+
+function yearTotal(expenses, year) {
+  return expenses.filter(x => String(x.date || '').slice(0,4) === String(year))
+    .reduce((sum,x)=>sum+(Number(x.amount)||0),0);
+}
+function monthlyCategoryMarkup(expenses) {
+  const now = new Date();
+  const months = Array.from({length:12},(_,i)=>new Date(now.getFullYear(),i,1));
+  const keys = [...new Set(expenses.map(x=>x.category||'other'))];
+  const palette = ['#6477d8','#299b70','#d69a42','#8d65bd','#4d9db3','#d16f78','#8b929d','#b2a34b','#4f7c9e'];
+  const max = Math.max(1,...months.map(d=>expenses.filter(x=>String(x.date||'').slice(0,7)===monthKey(d)).reduce((sum,x)=>sum+(Number(x.amount)||0),0)));
+  const legend = keys.map((key,i)=>'<span class="category-legend-item"><i style="background:'+palette[i%palette.length]+'"></i>'+esc(categoryLabels[key]||'Autre')+'</span>').join('');
+  const rows = months.map(d=>{
+    const key=monthKey(d), entries=keys.map((category,i)=>({category,i,amount:expenses.filter(x=>String(x.date||'').slice(0,7)===key && (x.category||'other')===category).reduce((sum,x)=>sum+(Number(x.amount)||0),0)}));
+    const total=entries.reduce((sum,x)=>sum+x.amount,0);
+    return '<div class="category-month-row"><span>'+esc(monthLabel(d))+'</span><div class="category-month-track">'+entries.filter(x=>x.amount>0).map(x=>'<i title="'+esc(categoryLabels[x.category]||'Autre')+': '+euro(x.amount)+'" style="width:'+(x.amount/max*100)+'%;background:'+palette[x.i%palette.length]+'"></i>').join('')+'</div><b>'+euro(total)+'</b></div>';
+  }).join('');
+  return (legend?'<div class="category-legend">'+legend+'</div>':'')+'<div class="category-month-chart">'+rows+'</div>';
+}
+
 function statisticsMarkup(data,period) {
   const start=periodStart(period), expenses=data.expenses.filter(x=>inPeriod(x.date,start));
   const tasks=data.tasks, projects=data.projects, equipment=data.equipment;
@@ -156,7 +176,12 @@ function statisticsMarkup(data,period) {
   const taskHistory=tasks.reduce((s,x)=>s+(Array.isArray(x.history)?x.history.filter(h=>inPeriod(h.date,start)).length:0),0);
   const monthlyMax=Math.max(1,...monthly.map(x=>x.amount));
   return `
-    <section class="stats-toolbar"><label for="stats-period">Période analysée</label><select id="stats-period"><option value="12m" ${period==='12m'?'selected':''}>12 derniers mois</option><option value="year" ${period==='year'?'selected':''}>Année en cours</option><option value="all" ${period==='all'?'selected':''}>Depuis le début</option></select><span>Mis à jour à l’ouverture de la page</span></section>
+    <section class="stats-toolbar"><div><label for="stats-period">Période analysée</label><select id="stats-period"><option value="12m" ${period==='12m'?'selected':''}>12 derniers mois</option><option value="year" ${period==='year'?'selected':''}>Année en cours</option><option value="all" ${period==='all'?'selected':''}>Depuis le début</option></select></div><span>Mis à jour à l’ouverture de la page</span><button class="secondary-btn" type="button" data-action="print-insights">Exporter le bilan PDF</button></section>
+    <section class="stats-year-compare">
+      <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">COMPARAISON ANNUELLE</p><h3>${new Date().getFullYear()-1} vs ${new Date().getFullYear()}</h3></div></div>
+        <div class="year-compare-grid"><div><span>${new Date().getFullYear()-1}</span><strong>${euro(yearTotal(data.expenses,new Date().getFullYear()-1))}</strong></div><div><span>${new Date().getFullYear()}</span><strong>${euro(yearTotal(data.expenses,new Date().getFullYear()))}</strong></div><div><span>Écart</span><strong>${euro(yearTotal(data.expenses,new Date().getFullYear())-yearTotal(data.expenses,new Date().getFullYear()-1))}</strong></div></div>
+      </article>
+    </section>
     <section class="stats-kpi-grid">
       <article class="stats-kpi"><span>Dépenses enregistrées</span><strong>${euro(total)}</strong><small>${expenses.length} opération(s) sur la période</small></article>
       <article class="stats-kpi"><span>Tâches réalisées</span><strong>${taskRate} %</strong><small>${completed} terminée(s) sur ${taskTotal}</small></article>
@@ -164,6 +189,7 @@ function statisticsMarkup(data,period) {
       <article class="stats-kpi"><span>Valeur d’achat inventaire</span><strong>${euro(equipmentValue)}</strong><small>${equipment.length} équipement(s) renseigné(s)</small></article>
     </section>
     <section class="stats-chart-grid">
+      <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">DÉTAIL MENSUEL</p><h3>Dépenses par mois et catégorie</h3></div></div>${monthlyCategoryMarkup(data.expenses.filter(x=>inPeriod(x.date,periodStart('year'))))}</article>
       <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">ÉVOLUTION</p><h3>Dépenses mensuelles</h3></div><span class="soft-tag">12 mois glissants</span></div><div class="monthly-chart">${monthly.map(x=>`<div class="monthly-column"><div class="monthly-value">${x.amount?euro(x.amount):'—'}</div><div class="monthly-bar-area"><span style="height:${Math.max(2,x.amount/monthlyMax*100)}%"></span></div><small>${esc(x.label)}</small></div>`).join('')}</div></article>
       <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">RÉPARTITION</p><h3>Dépenses par catégorie</h3></div></div>${barRows(categories,'amount','label',euro,9)}</article>
     </section>
@@ -174,7 +200,8 @@ function statisticsMarkup(data,period) {
       </article>
       <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">TRAVAUX</p><h3>Budget des projets</h3></div><button class="text-link" data-page="travaux">Voir les projets →</button></div>
         <div class="stats-budget"><div><span>Budget prévisionnel cumulé</span><strong>${euro(projectBudget)}</strong></div><div><span>Dépenses engagées</span><strong>${euro(projectSpent)}</strong></div><div><span>Écart restant</span><strong>${euro(projectBudget-projectSpent)}</strong></div></div>
-        ${barRows(Object.entries(projects.reduce((a,x)=>{const k=x.status||'planned';a[k]=(a[k]||0)+1;return a;},{})).map(([k,v])=>({label:projectLabels[k]||k,count:v})).sort((a,b)=>b.count-a.count),'count','label',v=>`${v} projet(s)`,5)}
+        ${projects.length?barRows(projects.map(x=>({label:x.title||'Projet',amount:Number(x.spent)||0})).sort((a,b)=>b.amount-a.amount),'amount','label',euro,8):'<p class="chart-empty">Aucun projet enregistré.</p>'}
+        <p class="stats-explain">Les barres représentent les montants réellement dépensés pour chaque projet ; le budget prévisionnel et le réalisé sont comparés ci-dessus.</p>
       </article>
     </section>
     <section class="stats-chart-grid">
