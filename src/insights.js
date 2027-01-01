@@ -215,12 +215,12 @@ function statisticsMarkup(data,period) {
       <article class="stats-kpi"><span>Valeur d’achat inventaire</span><strong>${euro(equipmentValue)}</strong><small>${equipment.length} équipement(s) renseigné(s)</small></article>
       <article class="stats-kpi"><span>Projection annuelle</span><strong>${annualForecast===null?'—':euro(annualForecast)}</strong><small>${annualForecast===null?'Disponible après 3 mois de données':`Estimation sur ${elapsedMonths} mois écoulés`}</small></article>
     </section>
-    <section class="stats-chart-grid">
+    <details class="mobile-section-details" open><summary>Analyses des dépenses</summary><section class="stats-chart-grid">
       <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">DÉTAIL MENSUEL</p><h3>Dépenses par mois et catégorie</h3></div></div>${monthlyCategoryMarkup(expenses,period)}</article>
       <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">ÉVOLUTION</p><h3>Dépenses mensuelles</h3></div><span class="soft-tag">12 mois glissants</span></div><div class="monthly-chart">${monthly.map(x=>`<div class="monthly-column"><div class="monthly-value">${x.amount?euro(x.amount):'—'}</div><div class="monthly-bar-area"><span style="height:${Math.max(2,x.amount/monthlyMax*100)}%"></span></div><small>${esc(x.label)}</small></div>`).join('')}</div></article>
       <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">RÉPARTITION</p><h3>Dépenses par catégorie</h3></div></div>${barRows(categories,'amount','label',euro,9)}</article>
-    </section>
-    <section class="stats-chart-grid">
+    </section></details>
+    <details class="mobile-section-details" open><summary>Entretien et projets</summary><section class="stats-chart-grid">
       <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">ENTRETIEN</p><h3>État des tâches</h3></div><button class="text-link" data-page="entretien">Gérer →</button></div>
         <div class="stats-split"><div><strong>${completed}</strong><span>Terminées</span></div><div><strong>${tasks.filter(x=>x.status==='in_progress').length}</strong><span>En cours</span></div><div><strong>${tasks.filter(x=>x.status!=='done'&&x.status!=='in_progress').length}</strong><span>À faire</span></div></div><p class="stats-explain">${taskHistory} réalisation(s) historisée(s) sur la période · ${overdue} retard(s) actuellement · ${upcomingCount} échéance(s) dans les 30 jours.</p>
         ${costliestTasks.length?barRows(costliestTasks.map(x=>({label:x.title||'Tâche',amount:Array.isArray(x.history)?x.history.length:0})),'amount','label',v=>`${v} fois`,5):'<p class="chart-empty">Aucune tâche enregistrée.</p>'}
@@ -230,8 +230,8 @@ function statisticsMarkup(data,period) {
         ${projectBudgetMarkup(projects)}
         <p class="stats-explain">Chaque barre compare le montant dépensé au budget prévisionnel du projet.</p>
       </article>
-    </section>
-    <section class="stats-chart-grid">
+    </section></details>
+    <details class="mobile-section-details" open><summary>Équipements et suivi administratif</summary><section class="stats-chart-grid">
       <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">ÉQUIPEMENTS</p><h3>Équipements les plus coûteux</h3></div><button class="text-link" data-page="equipements">Inventaire →</button></div>
         ${topEquipment.length?barRows(topEquipment.map(x=>({label:x.name||'Équipement',amount:Number(x.purchasePrice)||0})),'amount','label',euro,5):'<p class="chart-empty">Aucun prix d’achat renseigné.</p>'}
         <p class="stats-explain">${expiryItems(equipment,'warrantyEnd',60).length} garantie(s) arrivent à échéance dans les 60 jours.</p>
@@ -239,7 +239,7 @@ function statisticsMarkup(data,period) {
       <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">DOCUMENTS & JOURNAL</p><h3>Suivi administratif</h3></div><button class="text-link" data-page="documents">Documents →</button></div>
         <div class="stats-split"><div><strong>${data.documents.length}</strong><span>Documents</span></div><div><strong>${docsSoon}</strong><span>Échéances proches</span></div><div><strong>${docsExpired}</strong><span>Expirés</span></div></div><div class="stats-budget"><div><span>Événements du journal</span><strong>${journal.length}</strong></div><div><span>Coûts du journal</span><strong>${euro(journalCosts)}</strong></div><div><span>Surface renseignée</span><strong>${data.profile.area?number(data.profile.area)+' m²':'—'}</strong></div></div>
       </article>
-    </section>
+    </section></details>
     <p class="stats-disclaimer">Les statistiques reflètent uniquement les informations saisies dans Home Manager. Les montants des projets et du journal sont présentés séparément des dépenses pour éviter les doubles comptes.</p>`;
 }
 async function renderWithState(session, host, render) {
@@ -262,6 +262,7 @@ export async function renderStatistics(session, period='12m') {
   if(!host)return;
   await renderWithState(session,host,data=>{
     host.innerHTML=statisticsMarkup(data,period);
+    if(window.matchMedia('(max-width: 700px)').matches)host.querySelectorAll('.mobile-section-details').forEach(section=>section.open=false);
     host.querySelector('#stats-period')?.addEventListener('change',event=>renderStatistics(session,event.target.value));
   });
 }
