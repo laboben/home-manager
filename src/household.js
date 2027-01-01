@@ -1,4 +1,4 @@
-import { collection, deleteDoc, doc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from './firebase.js';
 
 let membersCache = [];
@@ -45,7 +45,8 @@ export async function renderHousehold(session) {
         <p class="muted member-help">${session.role === 'admin' ? 'Vous pouvez modifier le rôle des autres membres ou leur retirer l’accès au foyer.' : 'Vous pouvez consulter les personnes qui ont accès à cet espace.'}</p>
         <div class="member-list">${membersCache.length ? membersCache.map(member => memberCard(member,session)).join('') : '<div class="empty-members">Aucun membre trouvé.</div>'}</div>
       </section>
-      <section class="panel member-invite-note"><h3>Ajouter une personne</h3><p>Pour inviter une nouvelle personne par e-mail, il faut mettre en place une invitation sécurisée et son acceptation par le compte destinataire. Cette étape nécessite un mécanisme serveur ; aucun accès ne sera accordé sur la seule base d’une adresse e-mail saisie.</p></section>`;
+      <section class="panel member-invite-note"><div class="form-section-heading"><div><p class="eyebrow">INVITATION SÉCURISÉE</p><h3>Inviter une personne</h3></div></div><p>Générez un lien nominatif à envoyer depuis votre messagerie. La personne devra utiliser cette adresse e-mail et la vérifier avant de rejoindre le foyer.</p><form id="member-invite-form" class="member-invite-form"><label>Adresse e-mail<input name="email" type="email" required maxlength="254" placeholder="noemie@exemple.fr"></label><label>Rôle<select name="role"><option value="member">Membre</option><option value="reader">Lecteur</option></select></label><button class="primary-btn" type="submit">Générer le lien d’invitation</button><p id="member-invite-message" class="auth-message" aria-live="polite"></p></form><div id="member-invite-result"></div></section>`;
+
   } catch (error) {
     host.innerHTML = `<section class="panel error-panel"><h3>Impossible de charger les membres</h3><p>${escapeHtml(error.message)}</p><button class="secondary-btn" data-action="retry-household">Réessayer</button></section>`;
   }
@@ -82,3 +83,40 @@ export async function handleHouseholdAction(action, session) {
     } catch (error) { alert(`Suppression du membre impossible : ${error.message}`); }
   }
 }
+
+document.addEventListener('submit', async event => {
+  if (event.target?.id !== 'member-invite-form') return;
+  event.preventDefault();
+  const form = event.target;
+  const session = window.__homeManagerSession;
+  if (!session?.householdId || session.role !== 'admin') return;
+  const data = new FormData(form);
+  const email = String(data.get('email') || '').trim().toLowerCase();
+  const role = String(data.get('role') || 'member');
+  const message = document.querySelector('#member-invite-message');
+  const result = document.querySelector('#member-invite-result');
+  const button = form.querySelector('button[type="submit"]');
+  if (!email || !['member','reader'].includes(role)) return;
+  button.disabled = true; button.textContent = 'Création…';
+  try {
+    if (membersCache.some(item => String(item.email || '').toLowerCase() === email)) throw new Error('Cette adresse e-mail appartient déjà à un membre du foyer.');
+    const ref = await addDoc(collection(db,'households',session.householdId,'invitations'), {
+      email, role, createdBy: session.user.uid, createdAt: serverTimestamp()
+    });
+    const url = new URL(window.location.href);
+    url.searchParams.set('invitation', ref.id);
+    result.innerHTML = `<div class="invite-link-box"><p>Invitation créée pour <b>${escapeHtml(email)}</b>.</p><input id="generated-invite-link" readonly value="${escapeHtml(url.toString())}"><button type="button" class="secondary-btn" data-action="copy-invite-link">Copier le lien</button><p class="muted">Envoyez ce lien à la personne invitée. Il est nominatif et ne peut être utilisé que par cette adresse vérifiée.</p></div>`;
+    message.textContent = 'Lien prêt à être envoyé.'; message.className = 'auth-message success';
+    form.reset();
+  } catch (error) {
+    message.textContent = error.message || 'Impossible de créer l’invitation.'; message.className = 'auth-message error';
+  } finally { button.disabled = false; button.textContent = 'Générer le lien d’invitation'; }
+});
+document.addEventListener('click', async event => {
+  const button = event.target.closest('[data-action="copy-invite-link"]');
+  if (!button) return;
+  const input = document.querySelector('#generated-invite-link');
+  if (!input) return;
+  try { await navigator.clipboard.writeText(input.value); button.textContent = 'Lien copié'; }
+  catch { input.focus(); input.select(); document.execCommand('copy'); button.textContent = 'Lien copié'; }
+});
