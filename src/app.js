@@ -777,6 +777,10 @@ document.addEventListener('change', event => {
   if (event.target?.id === 'backup-file') {
     handleSettingsFileChange(event.target.files?.[0], currentSession);
   }
+  if (event.target?.id === 'app-theme-select') {
+    const theme = ['system', 'light', 'dark'].includes(event.target.value) ? event.target.value : 'system';
+    applyTheme(theme);
+  }
 });
 
 document.addEventListener('click', event => {
