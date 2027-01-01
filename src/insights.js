@@ -154,6 +154,16 @@ function monthlyCategoryMarkup(expenses) {
   return (legend?'<div class="category-legend">'+legend+'</div>':'')+'<div class="category-month-chart">'+rows+'</div>';
 }
 
+
+function projectBudgetMarkup(projects) {
+  if (!projects.length) return '<p class="chart-empty">Aucun projet enregistré.</p>';
+  return '<div class="project-budget-list">'+projects.map(project=>{
+    const budget=Number(project.budget)||0, spent=Number(project.spent)||0;
+    const ratio=budget>0?Math.min(100,spent/budget*100):0;
+    return '<div class="project-budget-row"><div class="project-budget-heading"><b>'+esc(project.title||'Projet sans nom')+'</b><span>'+euro(spent)+' / '+euro(budget)+'</span></div><div class="project-budget-track"><i style="width:'+ratio+'%"></i></div><small>'+(budget>0?(spent>budget?'Dépassement de '+euro(spent-budget):euro(budget-spent)+' disponibles'):'Budget prévisionnel non renseigné')+'</small></div>';
+  }).join('')+'</div>';
+}
+
 function statisticsMarkup(data,period) {
   const start=periodStart(period), expenses=data.expenses.filter(x=>inPeriod(x.date,start));
   const tasks=data.tasks, projects=data.projects, equipment=data.equipment;
@@ -200,8 +210,8 @@ function statisticsMarkup(data,period) {
       </article>
       <article class="panel stats-panel"><div class="panel-heading"><div><p class="eyebrow">TRAVAUX</p><h3>Budget des projets</h3></div><button class="text-link" data-page="travaux">Voir les projets →</button></div>
         <div class="stats-budget"><div><span>Budget prévisionnel cumulé</span><strong>${euro(projectBudget)}</strong></div><div><span>Dépenses engagées</span><strong>${euro(projectSpent)}</strong></div><div><span>Écart restant</span><strong>${euro(projectBudget-projectSpent)}</strong></div></div>
-        ${projects.length?barRows(projects.map(x=>({label:x.title||'Projet',amount:Number(x.spent)||0})).sort((a,b)=>b.amount-a.amount),'amount','label',euro,8):'<p class="chart-empty">Aucun projet enregistré.</p>'}
-        <p class="stats-explain">Les barres représentent les montants réellement dépensés pour chaque projet ; le budget prévisionnel et le réalisé sont comparés ci-dessus.</p>
+        ${projectBudgetMarkup(projects)}
+        <p class="stats-explain">Chaque barre compare le montant dépensé au budget prévisionnel du projet.</p>
       </article>
     </section>
     <section class="stats-chart-grid">
